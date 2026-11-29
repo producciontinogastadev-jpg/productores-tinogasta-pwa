@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { RegistroProductorVid, EstadoRegistro } from '../types';
 import { SyncStatusBadge } from './SyncStatusBadge';
+import { buscarProductoresEnSheets } from '../services/sheets';
+import { DISTRITOS_TINOGASTA, VARIEDADES_VID } from '../data/mockData';
 import {
   Search,
   Filter,
@@ -16,6 +18,7 @@ import {
   RefreshCw,
   UserPlus,
   Info,
+  Loader2,
 } from 'lucide-react';
 
 interface Props {
@@ -40,6 +43,14 @@ export const AdminReview: React.FC<Props> = ({
   const [registroSeleccionado, setRegistroSeleccionado] = useState<RegistroProductorVid | null>(null);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [registroEditando, setRegistroEditando] = useState<RegistroProductorVid | null>(null);
+
+  // Consulta directa del padrón de Google Sheets
+  const [busquedaSheets, setBusquedaSheets] = useState('');
+  const [resultadosSheets, setResultadosSheets] = useState<RegistroProductorVid[]>([]);
+  const [buscandoSheets, setBuscandoSheets] = useState(false);
+  const [busquedaSheetsEjecutada, setBusquedaSheetsEjecutada] = useState(false);
+  const [errorBusquedaSheets, setErrorBusquedaSheets] = useState<string | null>(null);
+  const [productorSheets, setProductorSheets] = useState<RegistroProductorVid | null>(null);
 
   // Counters
   const pendientesCount = registros.filter((r) => r.estado === 'PENDIENTE').length;
@@ -70,9 +81,45 @@ export const AdminReview: React.FC<Props> = ({
     const supM2Num = typeof registroEditando.supM2 === 'number' ? registroEditando.supM2 : 0;
     const supHaCalculada = supM2Num > 0 ? parseFloat((supM2Num / 10000).toFixed(4)) : '';
 
+    // Detectar campos que tenían valor y quedaron vacíos: se borran explícitamente en Sheets.
+    const clavesLimpiables = [
+      'nroRegistro',
+      'apellidoNombre',
+      'dni',
+      'fechaNacimiento',
+      'telefono',
+      'distrito',
+      'genero',
+      'nombreEmprendimiento',
+      'domicilioEmprendimiento',
+      'domicilioParticular',
+      'resideEnPropiedad',
+      'situacionTenencia',
+      'supTotal',
+      'variedad',
+      'supM2',
+      'destino',
+      'riego',
+      'maquinaria',
+      'nivelDano',
+      'observaciones',
+    ] as const;
+
+    const camposLimpiar: string[] = [];
+    if (registroSeleccionado) {
+      clavesLimpiables.forEach((clave) => {
+        const antes = registroSeleccionado[clave];
+        const ahora = registroEditando[clave];
+        const estabaCargado = antes !== '' && antes !== null && antes !== undefined;
+        const quedoVacio = ahora === '' || ahora === null || ahora === undefined;
+        if (estabaCargado && quedoVacio) camposLimpiar.push(clave);
+      });
+    }
+
     const actualizado: RegistroProductorVid = {
       ...registroEditando,
       supHa: supHaCalculada,
+      ...(camposLimpiar.length > 0 ? { camposLimpiar } : {}),
       historial: [
         ...registroEditando.historial,
         {
@@ -87,6 +134,41 @@ export const AdminReview: React.FC<Props> = ({
     onActualizarRegistro(actualizado);
     setRegistroSeleccionado(actualizado);
     setModoEdicion(false);
+  };
+
+  const handleBuscarEnPadron = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+
+    const texto = busquedaSheets.trim();
+    if (texto.length < 2) {
+      setErrorBusquedaSheets('Ingresá al menos 2 caracteres para buscar.');
+      setResultadosSheets([]);
+      return;
+    }
+
+    setBuscandoSheets(true);
+    setErrorBusquedaSheets(null);
+    const resultado = await buscarProductoresEnSheets(texto, 25);
+    setBuscandoSheets(false);
+    setBusquedaSheetsEjecutada(true);
+
+    if (resultado.success) {
+      setResultadosSheets(resultado.productores);
+    } else {
+      setResultadosSheets([]);
+      setErrorBusquedaSheets(resultado.error || 'No se pudo consultar el padrón.');
+    }
+  };
+
+  const factoresTexto = (f?: RegistroProductorVid['factoresClimaticos']): string => {
+    if (!f) return 'S/D';
+    const activos: string[] = [];
+    if (f.heladasTardias) activos.push('Heladas');
+    if (f.lluvia) activos.push('Lluvia');
+    if (f.granizo) activos.push('Granizo');
+    if (f.zonda) activos.push('Zonda');
+    if (f.zondaTardio) activos.push('Zonda tardío');
+    return activos.length > 0 ? activos.join(', ') : 'Ninguno';
   };
 
   return (
@@ -144,6 +226,77 @@ export const AdminReview: React.FC<Props> = ({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Consulta directa del padrón de Google Sheets */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm mb-4 p-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4 text-vinotinto-700" />
+              Consultar padrón de la planilla
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Buscá cualquier productor aunque no tenga un registro en la PWA. La consulta se hace en vivo contra Google Sheets.
+            </p>
+          </div>
+
+          <form onSubmit={handleBuscarEnPadron} className="flex items-center gap-2 flex-1 min-w-[260px] max-w-md justify-end">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Nombre, DNI o Nº de registro..."
+                value={busquedaSheets}
+                onChange={(e) => setBusquedaSheets(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-vinotinto-600 bg-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={buscandoSheets}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-vinotinto-800 hover:bg-vinotinto-900 disabled:opacity-60 text-white transition-colors"
+            >
+              {buscandoSheets ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+              <span>{buscandoSheets ? 'Buscando...' : 'Buscar'}</span>
+            </button>
+          </form>
+        </div>
+
+        {errorBusquedaSheets && (
+          <p className="mt-3 text-[11px] text-red-600 font-medium flex items-center gap-1.5">
+            <Info className="w-3.5 h-3.5" />
+            {errorBusquedaSheets}
+          </p>
+        )}
+
+        {!buscandoSheets && busquedaSheetsEjecutada && resultadosSheets.length === 0 && !errorBusquedaSheets && (
+          <p className="mt-3 text-[11px] text-slate-500">No se encontraron coincidencias en el padrón.</p>
+        )}
+
+        {resultadosSheets.length > 0 && (
+          <div className="mt-3 border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto">
+            {resultadosSheets.map((prod) => (
+              <button
+                key={prod.id}
+                type="button"
+                onClick={() => setProductorSheets(prod)}
+                className="w-full text-left p-2.5 hover:bg-vinotinto-50/60 text-xs transition-colors flex items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="font-bold text-slate-900">{prod.apellidoNombre}</div>
+                  <div className="text-slate-500 text-[11px]">
+                    DNI: {prod.dni || 'S/D'} · Distrito: {prod.distrito || 'S/D'}
+                    {prod.filaSheets ? ` · Fila ${prod.filaSheets}` : ''}
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-vinotinto-700 bg-vinotinto-50 px-2 py-0.5 rounded border border-vinotinto-200 whitespace-nowrap">
+                  Ver ficha
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Main Table Card */}
@@ -361,7 +514,12 @@ export const AdminReview: React.FC<Props> = ({
             {/* Content view / edit */}
             {modoEdicion ? (
               <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  Los campos que vacíes se borrarán explícitamente en la planilla. Los que dejes como
+                  están conservan su valor.
+                </p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="font-semibold block mb-1">Apellido y Nombre</label>
                     <input
@@ -385,6 +543,165 @@ export const AdminReview: React.FC<Props> = ({
                     />
                   </div>
                   <div>
+                    <label className="font-semibold block mb-1">Fecha de nacimiento</label>
+                    <input
+                      type="text"
+                      value={registroEditando.fechaNacimiento}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, fechaNacimiento: e.target.value })
+                      }
+                      placeholder="AAAA-MM-DD"
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Teléfono</label>
+                    <input
+                      type="text"
+                      value={registroEditando.telefono}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, telefono: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Distrito</label>
+                    <select
+                      value={registroEditando.distrito}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, distrito: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      {DISTRITOS_TINOGASTA.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                      {registroEditando.distrito && !DISTRITOS_TINOGASTA.includes(registroEditando.distrito) && (
+                        <option value={registroEditando.distrito}>{registroEditando.distrito}</option>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Género</label>
+                    <select
+                      value={registroEditando.genero}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          genero: e.target.value as RegistroProductorVid['genero'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="FEM">Femenino</option>
+                      <option value="MASC">Masculino</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Emprendimiento</label>
+                    <input
+                      type="text"
+                      value={registroEditando.nombreEmprendimiento}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, nombreEmprendimiento: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Domicilio emprendimiento</label>
+                    <input
+                      type="text"
+                      value={registroEditando.domicilioEmprendimiento}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, domicilioEmprendimiento: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Domicilio particular</label>
+                    <input
+                      type="text"
+                      value={registroEditando.domicilioParticular}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, domicilioParticular: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Reside en la propiedad</label>
+                    <select
+                      value={registroEditando.resideEnPropiedad}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          resideEnPropiedad: e.target.value as RegistroProductorVid['resideEnPropiedad'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="SI">Sí</option>
+                      <option value="NO">No</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Tenencia</label>
+                    <select
+                      value={registroEditando.situacionTenencia}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          situacionTenencia: e.target.value as RegistroProductorVid['situacionTenencia'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="TITULO">Título</option>
+                      <option value="PREST">Préstamo</option>
+                      <option value="ALQ">Alquiler</option>
+                      <option value="SUCES">Sucesión</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Superficie total (ha)</label>
+                    <input
+                      type="number"
+                      value={registroEditando.supTotal}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          supTotal: e.target.value === '' ? '' : parseFloat(e.target.value),
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Variedad VID</label>
+                    <select
+                      value={registroEditando.variedad}
+                      onChange={(e) =>
+                        setRegistroEditando({ ...registroEditando, variedad: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      {VARIEDADES_VID.map((v) => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                      {registroEditando.variedad && !VARIEDADES_VID.includes(registroEditando.variedad) && (
+                        <option value={registroEditando.variedad}>{registroEditando.variedad}</option>
+                      )}
+                    </select>
+                  </div>
+                  <div>
                     <label className="font-semibold block mb-1">Superficie m²</label>
                     <input
                       type="number"
@@ -399,16 +716,122 @@ export const AdminReview: React.FC<Props> = ({
                     />
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1">Variedad VID</label>
-                    <input
-                      type="text"
-                      value={registroEditando.variedad}
+                    <label className="font-semibold block mb-1">Destino</label>
+                    <select
+                      value={registroEditando.destino}
                       onChange={(e) =>
-                        setRegistroEditando({ ...registroEditando, variedad: e.target.value })
+                        setRegistroEditando({
+                          ...registroEditando,
+                          destino: e.target.value as RegistroProductorVid['destino'],
+                        })
                       }
-                      className="w-full px-3 py-2 border rounded-lg text-xs"
-                    />
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="VENTA">Venta</option>
+                      <option value="AUTOCONS">Autoconsumo</option>
+                    </select>
                   </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Riego</label>
+                    <select
+                      value={registroEditando.riego}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          riego: e.target.value as RegistroProductorVid['riego'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="MANTO">Manto</option>
+                      <option value="GOTEO">Goteo</option>
+                      <option value="ASPERSION">Aspersión</option>
+                      <option value="COMPLEM">Complementario</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Maquinaria</label>
+                    <select
+                      value={registroEditando.maquinaria}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          maquinaria: e.target.value as RegistroProductorVid['maquinaria'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="PROPIA">Propia</option>
+                      <option value="ALQUILADA">Alquilada</option>
+                      <option value="NINGUNA">Ninguna</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Nivel de daño</label>
+                    <select
+                      value={registroEditando.nivelDano}
+                      onChange={(e) =>
+                        setRegistroEditando({
+                          ...registroEditando,
+                          nivelDano: e.target.value as RegistroProductorVid['nivelDano'],
+                        })
+                      }
+                      className="w-full px-3 py-2 border rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="NINGUNO">Ninguno</option>
+                      <option value="BAJO">Bajo</option>
+                      <option value="MEDIO">Medio</option>
+                      <option value="ALTO">Alto</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1.5">Factores climáticos</label>
+                  <div className="flex flex-wrap gap-3">
+                    {(
+                      [
+                        ['heladasTardias', 'Heladas tardías'],
+                        ['lluvia', 'Lluvia'],
+                        ['granizo', 'Granizo'],
+                        ['zonda', 'Zonda'],
+                        ['zondaTardio', 'Zonda tardío'],
+                      ] as const
+                    ).map(([clave, etiqueta]) => (
+                      <label key={clave} className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={registroEditando.factoresClimaticos[clave]}
+                          onChange={(e) =>
+                            setRegistroEditando({
+                              ...registroEditando,
+                              factoresClimaticos: {
+                                ...registroEditando.factoresClimaticos,
+                                [clave]: e.target.checked,
+                              },
+                            })
+                          }
+                        />
+                        {etiqueta}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Observaciones</label>
+                  <textarea
+                    value={registroEditando.observaciones}
+                    onChange={(e) =>
+                      setRegistroEditando({ ...registroEditando, observaciones: e.target.value })
+                    }
+                    rows={3}
+                    className="w-full px-3 py-2 border rounded-lg text-xs"
+                  />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-3 border-t">
@@ -517,6 +940,133 @@ export const AdminReview: React.FC<Props> = ({
                 )}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* FICHA DE SOLO LECTURA DEL PADRÓN */}
+      {productorSheets && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <FileSpreadsheet className="w-5 h-5 text-vinotinto-700" />
+                  Ficha del padrón
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Registro existente en Google Sheets
+                  {productorSheets.filaSheets ? ` · Fila #${productorSheets.filaSheets}` : ''}
+                </p>
+              </div>
+              <button
+                onClick={() => setProductorSheets(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+              <div>
+                <span className="text-slate-400 block font-medium">Productor</span>
+                <span className="font-bold text-slate-900">{productorSheets.apellidoNombre || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">DNI</span>
+                <span className="font-bold text-slate-900">{productorSheets.dni || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Nº de registro</span>
+                <span className="font-bold text-slate-900">{productorSheets.nroRegistro || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Distrito</span>
+                <span className="font-bold text-slate-900">{productorSheets.distrito || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Teléfono</span>
+                <span className="font-semibold text-slate-800">{productorSheets.telefono || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Fecha de nacimiento</span>
+                <span className="font-semibold text-slate-800">{productorSheets.fechaNacimiento || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Género</span>
+                <span className="font-semibold text-slate-800">{productorSheets.genero || 'S/D'}</span>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="text-slate-400 block font-medium">Emprendimiento</span>
+                <span className="font-semibold text-slate-800">{productorSheets.nombreEmprendimiento || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Reside en la propiedad</span>
+                <span className="font-semibold text-slate-800">{productorSheets.resideEnPropiedad || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Tenencia</span>
+                <span className="font-semibold text-slate-800">{productorSheets.situacionTenencia || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Superficie total</span>
+                <span className="font-semibold text-slate-800">
+                  {productorSheets.supTotal !== '' ? `${productorSheets.supTotal} ha` : 'S/D'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Variedad VID</span>
+                <span className="font-bold text-vinotinto-800">{productorSheets.variedad || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Superficie m²</span>
+                <span className="font-bold text-slate-900">
+                  {productorSheets.supM2 !== '' ? `${Number(productorSheets.supM2).toLocaleString()} m²` : 'S/D'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Superficie Ha</span>
+                <span className="font-bold text-vinotinto-900">
+                  {productorSheets.supHa !== '' ? `${productorSheets.supHa} ha` : 'S/D'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Destino</span>
+                <span className="font-semibold text-slate-800">{productorSheets.destino || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Riego</span>
+                <span className="font-semibold text-slate-800">{productorSheets.riego || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Maquinaria</span>
+                <span className="font-semibold text-slate-800">{productorSheets.maquinaria || 'S/D'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Factores climáticos</span>
+                <span className="font-semibold text-slate-800">{factoresTexto(productorSheets.factoresClimaticos)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-medium">Nivel de daño</span>
+                <span className="font-semibold text-slate-800">{productorSheets.nivelDano || 'S/D'}</span>
+              </div>
+            </div>
+
+            <div className="border border-slate-200 rounded-xl p-3 bg-white text-xs">
+              <div className="font-bold text-slate-900 mb-1">Observaciones</div>
+              <p className="text-slate-600 whitespace-pre-wrap">
+                {productorSheets.observaciones || 'Sin observaciones.'}
+              </p>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                onClick={() => setProductorSheets(null)}
+                className="px-4 py-2 rounded-xl bg-vinotinto-800 text-white text-xs font-bold hover:bg-vinotinto-900"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

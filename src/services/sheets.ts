@@ -2,9 +2,12 @@ import { RegistroProductorVid } from '../types';
 
 /**
  * URL del Webhook de Google Apps Script.
- * Se define en el archivo .env.local mediante la variable VITE_SHEETS_WEBHOOK_URL.
+ * Se define con VITE_SHEETS_WEBHOOK_URL (nombre oficial) o VITE_SHEETS_URL (compatibilidad).
  */
-const SHEETS_WEBHOOK_URL = import.meta.env.VITE_SHEETS_WEBHOOK_URL || '';
+const SHEETS_WEBHOOK_URL =
+  import.meta.env.VITE_SHEETS_WEBHOOK_URL ||
+  import.meta.env.VITE_SHEETS_URL ||
+  '';
 
 export const isSheetsConfigured = Boolean(
   SHEETS_WEBHOOK_URL && SHEETS_WEBHOOK_URL.startsWith('https://script.google.com')
@@ -13,7 +16,15 @@ export const isSheetsConfigured = Boolean(
 export interface ResultadoSheets {
   success: boolean;
   fila?: number;
-  tipoTramite?: 'ALTA' | 'ACTUALIZACION';
+  tipoTramite?: 'ALTA' | 'ACTUALIZACION' | 'BAJA' | 'RESTAURACION';
+  mensaje?: string;
+  error?: string;
+}
+
+export interface ResultadoBusquedaSheets {
+  success: boolean;
+  productores: RegistroProductorVid[];
+  total?: number;
   mensaje?: string;
   error?: string;
 }
@@ -26,13 +37,20 @@ export interface ResultadoSheets {
  */
 export async function enviarRegistroASheets(registro: RegistroProductorVid): Promise<ResultadoSheets> {
   if (!isSheetsConfigured) {
-    console.warn(
-      '⚠️ Webhook de Google Sheets no configurado en .env.local (VITE_SHEETS_WEBHOOK_URL). Se simula confirmación local.'
-    );
+    if (import.meta.env.DEV) {
+      console.warn(
+        '⚠️ Webhook de Google Sheets no configurado en .env.local (VITE_SHEETS_WEBHOOK_URL). Se simula confirmación local.'
+      );
+      return {
+        success: true,
+        fila: 10000 + Math.floor(Math.random() * 500),
+        mensaje: 'Modo simulación: Webhook de Google Sheets pendiente de configurar en .env.local',
+      };
+    }
+
     return {
-      success: true,
-      fila: 10000 + Math.floor(Math.random() * 500),
-      mensaje: 'Modo simulación: Webhook de Google Sheets pendiente de configurar en .env.local',
+      success: false,
+      error: 'Webhook de Google Sheets no configurado en este entorno.',
     };
   }
 
@@ -66,6 +84,64 @@ export async function enviarRegistroASheets(registro: RegistroProductorVid): Pro
     console.error('Error al enviar a Google Sheets:', err);
     return {
       success: false,
+      error: err.message || 'Error de conexión con Google Sheets',
+    };
+  }
+}
+
+/**
+ * Busca productores existentes directamente en el padrón de Google Sheets.
+ * Se usa para que el agente seleccione un registro ya existente y para que
+ * Oficina pueda consultar cualquier productor, aunque no tenga registro en la PWA.
+ */
+export async function buscarProductoresEnSheets(
+  consulta: string,
+  limite = 20
+): Promise<ResultadoBusquedaSheets> {
+  const texto = consulta.trim();
+
+  if (texto.length < 2) {
+    return { success: true, productores: [], total: 0 };
+  }
+
+  if (!isSheetsConfigured) {
+    return {
+      success: false,
+      productores: [],
+      error: 'Webhook de Google Sheets no configurado en este entorno.',
+    };
+  }
+
+  try {
+    const url = `${SHEETS_WEBHOOK_URL}?action=buscar&q=${encodeURIComponent(texto)}&limit=${limite}`;
+    const respuesta = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+    });
+
+    if (!respuesta.ok) {
+      throw new Error(`Error HTTP de Google Apps Script: ${respuesta.status} ${respuesta.statusText}`);
+    }
+
+    const data = await respuesta.json();
+
+    if (!data.success) {
+      throw new Error(data.mensaje || 'Error desconocido retornado por Google Sheets');
+    }
+
+    return {
+      success: true,
+      productores: Array.isArray(data.productores)
+        ? (data.productores as RegistroProductorVid[])
+        : [],
+      total: typeof data.total === 'number' ? data.total : undefined,
+      mensaje: data.mensaje,
+    };
+  } catch (err: any) {
+    console.error('Error al buscar en Google Sheets:', err);
+    return {
+      success: false,
+      productores: [],
       error: err.message || 'Error de conexión con Google Sheets',
     };
   }

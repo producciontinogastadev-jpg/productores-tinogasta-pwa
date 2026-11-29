@@ -5,13 +5,11 @@ import {
   dbObtenerTodos,
   dbGuardarRegistro,
   dbGuardarMultiples,
-  dbActualizarEstado,
 } from './services/db';
 import {
   isFirebaseConfigured,
   fsGuardarRegistro,
   fsEscucharRegistros,
-  fsActualizarEstado,
 } from './services/firebase';
 import { enviarRegistroASheets, isSheetsConfigured } from './services/sheets';
 import { Navbar } from './components/Navbar';
@@ -38,9 +36,14 @@ export const App: React.FC = () => {
         const registrosEnDisco = await dbObtenerTodos();
 
         if (registrosEnDisco.length === 0) {
-          // Primera vez: sembrar registros de ejemplo en IndexedDB
-          await dbGuardarMultiples(MOCK_REGISTROS);
-          setRegistros(MOCK_REGISTROS);
+          if (!isFirebaseConfigured) {
+            // En desarrollo local sin Firebase se usan datos ficticios.
+            await dbGuardarMultiples(MOCK_REGISTROS);
+            setRegistros(MOCK_REGISTROS);
+          } else {
+            // En producción no se siembran productores ficticios.
+            setRegistros([]);
+          }
         } else {
           // Cargar los registros reales persistidos en el dispositivo
           setRegistros(registrosEnDisco);
@@ -63,7 +66,12 @@ export const App: React.FC = () => {
     const unsubscribe = fsEscucharRegistros(
       async (registrosNube) => {
         if (registrosNube.length > 0) {
-          setRegistros(registrosNube);
+          // Conservar registros sólo locales (por ejemplo, pendientes de sincronizar).
+          setRegistros((prev) => {
+            const idsNube = new Set(registrosNube.map((r) => r.id));
+            const soloLocales = prev.filter((r) => !idsNube.has(r.id));
+            return [...registrosNube, ...soloLocales];
+          });
           // Actualizar la réplica local de IndexedDB
           await dbGuardarMultiples(registrosNube);
         }
@@ -178,138 +186,201 @@ export const App: React.FC = () => {
     setMensajeSincronizacion('⏳ Enviando registro a Google Sheets...');
 
     const fecha = new Date().toISOString();
-    let filaGenerada = 10325;
-    let mensajeExito = 'Registro confirmado exitosamente.';
+    const resultadoSheets = await enviarRegistroASheets(registroAConfirmar);
 
-    // 1. Enviar al Webhook de Google Sheets
-    try {
-      const resultadoSheets = await enviarRegistroASheets(registroAConfirmar);
-      if (resultadoSheets.success && resultadoSheets.fila) {
-        filaGenerada = resultadoSheets.fila;
-        mensajeExito = `✓ Registro confirmado y guardado en Google Sheets (Fila ${filaGenerada}).`;
-      } else if (!resultadoSheets.success) {
-        console.warn('Google Sheets reportó error o advertencia:', resultadoSheets.error);
-        mensajeExito = `⚠️ Registro confirmado en sistema (Pendiente en Sheets: ${resultadoSheets.error})`;
+    // Si Sheets falla, el registro NO se marca como confirmado: sigue pendiente y se puede reintentar.
+    if (!resultadoSheets.success) {
+      const fallido: RegistroProductorVid = {
+        ...registroAConfirmar,
+        estado: 'PENDIENTE',
+        enviadoSheets: false,
+        historial: [
+          ...registroAConfirmar.historial,
+          {
+            fecha,
+            usuario: usuarioAdmin,
+            accion: 'ACTUALIZACION',
+            camposModificados: ['envio_a_sheets_fallido'],
+          },
+        ],
+      };
+
+      setRegistros((prev) => prev.map((r) => (r.id === id ? fallido : r)));
+      await dbGuardarRegistro(fallido);
+      if (isFirebaseConfigured) {
+        await fsGuardarRegistro(fallido);
       }
-    } catch (e: any) {
-      console.error('Error al conectar con Sheets:', e);
+
+      setMensajeSincronizacion(
+        `⚠️ No se pudo guardar en Google Sheets: ${
+          resultadoSheets.error || 'error de conexión'
+        }. El registro sigue pendiente.`
+      );
+      setTimeout(() => setMensajeSincronizacion(null), 7000);
+      return;
     }
 
-    // 2. Actualizar estado local (IndexedDB) y en memoria
-    const actualizados = registros.map((r) => {
-      if (r.id === id) {
-        return {
-          ...r,
-          estado: 'CONFIRMADO' as const,
-          enviadoSheets: true,
-          filaSheets: filaGenerada,
-          fechaRevision: fecha,
-          revisadoPor: usuarioAdmin,
-          historial: [
-            ...r.historial,
-            {
-              fecha,
-              usuario: usuarioAdmin,
-              accion: 'CONFIRMACION' as const,
-              camposModificados: ['estado_confirmado', 'enviado_a_sheets'],
-            },
-          ],
-        };
-      }
-      return r;
-    });
+    const confirmado: RegistroProductorVid = {
+      ...registroAConfirmar,
+      estado: 'CONFIRMADO',
+      enviadoSheets: true,
+      filaSheets: resultadoSheets.fila ?? registroAConfirmar.filaSheets,
+      fechaRevision: fecha,
+      revisadoPor: usuarioAdmin,
+      historial: [
+        ...registroAConfirmar.historial,
+        {
+          fecha,
+          usuario: usuarioAdmin,
+          accion: 'CONFIRMACION',
+          camposModificados: ['estado_confirmado', 'enviado_a_sheets'],
+        },
+      ],
+    };
 
-    setRegistros(actualizados);
-    await dbActualizarEstado(id, 'CONFIRMADO');
-
-    // 3. Si Firebase está activo, sincronizar también en la nube
+    setRegistros((prev) => prev.map((r) => (r.id === id ? confirmado : r)));
+    await dbGuardarRegistro(confirmado);
     if (isFirebaseConfigured) {
-      await fsActualizarEstado(id, 'CONFIRMADO', {
-        enviadoSheets: true,
-        filaSheets: filaGenerada,
-        fechaRevision: fecha,
-        revisadoPor: usuarioAdmin,
-      });
+      await fsGuardarRegistro(confirmado);
     }
 
-    setMensajeSincronizacion(mensajeExito);
-    setTimeout(() => setMensajeSincronizacion(null), 6000);
+    const actualizacionCreoFila =
+      registroAConfirmar.tipoTramite === 'ACTUALIZACION' && resultadoSheets.tipoTramite === 'ALTA';
+
+    setMensajeSincronizacion(
+      actualizacionCreoFila
+        ? '⚠️ Se confirmó, pero Google Sheets creó una fila nueva. Revisá la planilla para evitar duplicados.'
+        : `✓ Registro confirmado y guardado en Google Sheets${
+            resultadoSheets.fila ? ` (Fila ${resultadoSheets.fila})` : ''
+          }.`
+    );
+    setTimeout(() => setMensajeSincronizacion(null), 7000);
   };
 
   // Baja lógica
   const handleBajaLogica = async (id: string) => {
+    const target = registros.find((r) => r.id === id);
+    if (!target) return;
+
     const fecha = new Date().toISOString();
+    const inactivo: RegistroProductorVid = {
+      ...target,
+      estado: 'INACTIVO',
+      historial: [
+        ...target.historial,
+        {
+          fecha,
+          usuario: usuarioAdmin,
+          accion: 'BAJA_LOGICA',
+          camposModificados: ['estado_inactivo'],
+        },
+      ],
+    };
 
-    const actualizados = registros.map((r) => {
-      if (r.id === id) {
-        return {
-          ...r,
-          estado: 'INACTIVO' as const,
-          historial: [
-            ...r.historial,
-            {
-              fecha,
-              usuario: usuarioAdmin,
-              accion: 'BAJA_LOGICA' as const,
-              camposModificados: ['estado_inactivo'],
-            },
-          ],
-        };
-      }
-      return r;
-    });
-
-    setRegistros(actualizados);
-    await dbActualizarEstado(id, 'INACTIVO');
-
+    setRegistros((prev) => prev.map((r) => (r.id === id ? inactivo : r)));
+    await dbGuardarRegistro(inactivo);
     if (isFirebaseConfigured) {
-      await fsActualizarEstado(id, 'INACTIVO');
+      await fsGuardarRegistro(inactivo);
+    }
+
+    // Si el registro ya está en la planilla, reflejar la baja lógica en Sheets.
+    if (target.enviadoSheets || target.filaSheets) {
+      const resultado = await enviarRegistroASheets({ ...inactivo, tipoTramite: 'BAJA' });
+      setMensajeSincronizacion(
+        resultado.success
+          ? '✓ Baja lógica registrada también en Google Sheets.'
+          : `⚠️ Baja lógica guardada localmente, pero no se pudo registrar en Google Sheets: ${
+              resultado.error || 'error de conexión'
+            }.`
+      );
+      setTimeout(() => setMensajeSincronizacion(null), 7000);
     }
   };
 
   // Restaurar baja lógica
   const handleRestaurar = async (id: string) => {
     const target = registros.find((r) => r.id === id);
-    const nuevoEstado = target?.enviadoSheets ? 'CONFIRMADO' : 'PENDIENTE';
+    if (!target) return;
+
+    const nuevoEstado: EstadoRegistro = target.enviadoSheets ? 'CONFIRMADO' : 'PENDIENTE';
     const fecha = new Date().toISOString();
+    const restaurado: RegistroProductorVid = {
+      ...target,
+      estado: nuevoEstado,
+      historial: [
+        ...target.historial,
+        {
+          fecha,
+          usuario: usuarioAdmin,
+          accion: 'RESTAURACION',
+          camposModificados: ['estado_restaurado'],
+        },
+      ],
+    };
 
-    const actualizados = registros.map((r) => {
-      if (r.id === id) {
-        return {
-          ...r,
-          estado: nuevoEstado as EstadoRegistro,
-          historial: [
-            ...r.historial,
-            {
-              fecha,
-              usuario: usuarioAdmin,
-              accion: 'RESTAURACION' as const,
-              camposModificados: ['estado_restaurado'],
-            },
-          ],
-        };
-      }
-      return r;
-    });
-
-    setRegistros(actualizados);
-    await dbActualizarEstado(id, nuevoEstado as EstadoRegistro);
-
+    setRegistros((prev) => prev.map((r) => (r.id === id ? restaurado : r)));
+    await dbGuardarRegistro(restaurado);
     if (isFirebaseConfigured) {
-      await fsActualizarEstado(id, nuevoEstado as EstadoRegistro);
+      await fsGuardarRegistro(restaurado);
+    }
+
+    // Si el registro está en la planilla, reflejar la restauración en Sheets.
+    if (target.enviadoSheets || target.filaSheets) {
+      const resultado = await enviarRegistroASheets({ ...restaurado, tipoTramite: 'RESTAURACION' });
+      setMensajeSincronizacion(
+        resultado.success
+          ? '✓ Restauración registrada también en Google Sheets.'
+          : `⚠️ Restauración guardada localmente, pero no se pudo registrar en Google Sheets: ${
+              resultado.error || 'error de conexión'
+            }.`
+      );
+      setTimeout(() => setMensajeSincronizacion(null), 7000);
     }
   };
 
   // Actualizar un registro tras corregir en la oficina
   const handleActualizarRegistro = async (registroActualizado: RegistroProductorVid) => {
-    const actualizados = registros.map((r) =>
-      r.id === registroActualizado.id ? registroActualizado : r
-    );
-    setRegistros(actualizados);
-    await dbGuardarRegistro(registroActualizado);
+    // camposLimpiar es transitorio: se usa para Sheets pero no se persiste.
+    const { camposLimpiar, ...registroParaGuardar } = registroActualizado;
 
+    setRegistros((prev) =>
+      prev.map((r) => (r.id === registroParaGuardar.id ? registroParaGuardar : r))
+    );
+    await dbGuardarRegistro(registroParaGuardar);
     if (isFirebaseConfigured) {
-      await fsGuardarRegistro(registroActualizado);
+      await fsGuardarRegistro(registroParaGuardar);
+    }
+
+    // Si el registro ya está en la planilla, propagar la corrección a Sheets.
+    if (registroParaGuardar.enviadoSheets || registroParaGuardar.filaSheets) {
+      const paraSheets: RegistroProductorVid = {
+        ...registroParaGuardar,
+        ...(registroParaGuardar.filaSheets ? { tipoTramite: 'ACTUALIZACION' as const } : {}),
+        ...(camposLimpiar && camposLimpiar.length > 0 ? { camposLimpiar } : {}),
+      };
+
+      const resultado = await enviarRegistroASheets(paraSheets);
+
+      if (resultado.success) {
+        const conFila: RegistroProductorVid = {
+          ...registroParaGuardar,
+          filaSheets: resultado.fila ?? registroParaGuardar.filaSheets,
+          enviadoSheets: true,
+        };
+        setRegistros((prev) => prev.map((r) => (r.id === conFila.id ? conFila : r)));
+        await dbGuardarRegistro(conFila);
+        if (isFirebaseConfigured) {
+          await fsGuardarRegistro(conFila);
+        }
+        setMensajeSincronizacion('✓ Corrección guardada también en Google Sheets.');
+      } else {
+        setMensajeSincronizacion(
+          `⚠️ La corrección quedó guardada localmente, pero no se pudo actualizar Google Sheets: ${
+            resultado.error || 'error de conexión'
+          }.`
+        );
+      }
+      setTimeout(() => setMensajeSincronizacion(null), 7000);
     }
   };
 
@@ -353,12 +424,18 @@ export const App: React.FC = () => {
               <span
                 className={`w-2 h-2 rounded-full ${
                   isFirebaseConfigured
-                    ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse'
+                    ? isOnline
+                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse'
+                      : 'bg-amber-500'
                     : 'bg-slate-400'
                 }`}
               ></span>
               <span className="font-semibold text-slate-700 text-[11px]">
-                {isFirebaseConfigured ? 'Cloud Firestore: En línea' : 'Almacenamiento Local (IndexedDB)'}
+                {isFirebaseConfigured
+                  ? isOnline
+                    ? 'Cloud Firestore: En línea'
+                    : 'Cloud Firestore: Sin conexión'
+                  : 'Almacenamiento Local (IndexedDB)'}
               </span>
             </div>
 

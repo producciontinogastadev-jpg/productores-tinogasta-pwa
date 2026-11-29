@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tinogasta-pwa-v1';
+const CACHE_NAME = 'tinogasta-pwa-v2';
 
 // En desarrollo (localhost) no cacheamos nada para evitar conflictos con hot-reload
 const IS_DEV = self.location.hostname === 'localhost';
@@ -7,6 +7,8 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
   '/icons/icon-192x192.svg',
   '/icons/icon-512x512.svg',
 ];

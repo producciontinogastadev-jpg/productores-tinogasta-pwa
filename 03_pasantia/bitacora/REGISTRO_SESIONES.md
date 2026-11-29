@@ -147,3 +147,12 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Validación:** prueba de conectividad en vivo mediante solicitud HTTP al Webhook desplegado, respondiendo exitosamente: `{"status":"online","servicio":"Webhook PWA Productores Tinogasta","hoja":"REGISTRO","totalFilas":10324}`. Compilación de producción con TypeScript y Vite (`pnpm run build`) completada con éxito (código de salida 0).
 - **Siguiente paso:** preparar el despliegue en Netlify y la configuración final de autenticación y Cloud Firestore en el entorno cloud.
 
+### 2026-11-29 — Sesión 19: Consulta del padrón y cierre previo a la entrega
+
+- **Objetivo:** completar las tareas pendientes de la revisión de entrega: búsqueda en el padrón real, confirmación segura, propagación de bajas/restauraciones, edición completa en Oficina, borrado explícito, íconos PWA y documentación.
+- **Hecho:** el Webhook expone `action=buscar` y `action=detalle` sobre la hoja `REGISTRO`; el agente y Oficina buscan por nombre, DNI o Nº de registro y Oficina muestra una ficha de solo lectura. Si Sheets falla, el registro queda `PENDIENTE` y puede reintentarse. Confirmaciones, bajas, restauraciones y correcciones persisten el historial completo en IndexedDB/Firestore y se propagan a la fila exacta de la planilla. Las bajas y restauraciones se marcan con `[BAJA LOGICA]` / `[RESTAURADO]` en Observaciones. La edición de Oficina cubre todos los campos del formulario y permite borrar valores de forma explícita (`camposLimpiar`). Se agregaron íconos PNG 192/512, se dividió el bundle (react/firebase) y la telemetría refleja la conectividad real.
+- **Decisiones:** no migrar todavía a una planilla nueva; mantener la planilla actual para la entrega. El borrado explícito se representa con una lista transitoria de campos que no se persiste en la base.
+- **Archivos:** `google-apps-script/Webhook.js`, `src/App.tsx`, `src/components/AdminReview.tsx`, `src/components/AgentForm.tsx`, `src/services/sheets.ts`, `src/types/index.ts`, `vite.config.ts`, `public/manifest.json`, `public/sw.js`, `public/icons/icon-192x192.png`, `public/icons/icon-512x512.png`, `index.html`.
+- **Validación:** `pnpm run build` y `node --check google-apps-script/Webhook.js` sin errores.
+- **Siguiente paso:** desplegar el Webhook actualizado en Apps Script y ejecutar las pruebas de aceptación en vivo (alta, actualización, baja/restauración y error de red).
+

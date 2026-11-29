@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { RegistroProductorVid, FactoresClimaticos, TipoTramite } from '../types';
 import { DISTRITOS_TINOGASTA, VARIEDADES_VID } from '../data/mockData';
+import { buscarProductoresEnSheets } from '../services/sheets';
 import {
   Save,
   Sparkles,
@@ -11,6 +12,8 @@ import {
   UserCheck,
   UserPlus,
   RefreshCw,
+  Loader2,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface Props {
@@ -78,6 +81,55 @@ export const AgentForm: React.FC<Props> = ({
           p.distrito.toLowerCase().includes(busquedaProductor.toLowerCase())
       )
     : [];
+
+  // Búsqueda en el padrón real de Google Sheets (bajo demanda, con debounce)
+  const [resultadosSheets, setResultadosSheets] = useState<RegistroProductorVid[]>([]);
+  const [buscandoSheets, setBuscandoSheets] = useState(false);
+  const [errorBusquedaSheets, setErrorBusquedaSheets] = useState<string | null>(null);
+  const [busquedaSheetsEjecutada, setBusquedaSheetsEjecutada] = useState(false);
+
+  useEffect(() => {
+    if (tipoTramite !== 'ACTUALIZACION') return;
+
+    const texto = busquedaProductor.trim();
+    if (texto.length < 2) {
+      setResultadosSheets([]);
+      setErrorBusquedaSheets(null);
+      setBusquedaSheetsEjecutada(false);
+      return;
+    }
+
+    let cancelado = false;
+    const timer = window.setTimeout(async () => {
+      setBuscandoSheets(true);
+      const resultado = await buscarProductoresEnSheets(texto);
+      if (cancelado) return;
+      setBuscandoSheets(false);
+      setBusquedaSheetsEjecutada(true);
+      if (resultado.success) {
+        setResultadosSheets(resultado.productores);
+        setErrorBusquedaSheets(null);
+      } else {
+        setResultadosSheets([]);
+        setErrorBusquedaSheets(resultado.error || 'No se pudo consultar el padrón.');
+      }
+    }, 600);
+
+    return () => {
+      cancelado = true;
+      window.clearTimeout(timer);
+    };
+  }, [busquedaProductor, tipoTramite]);
+
+  const resultadosSheetsFiltrados = resultadosSheets.filter((s) => {
+    const yaListado = resultadosBusqueda.some(
+      (p) =>
+        (p.id && p.id === s.id) ||
+        (p.dni && s.dni && p.dni === s.dni) ||
+        (p.nroRegistro && s.nroRegistro && p.nroRegistro === s.nroRegistro)
+    );
+    return !yaListado;
+  });
 
   const handleSeleccionarProductor = (p: RegistroProductorVid) => {
     setProductorSeleccionado(p);
@@ -243,14 +295,16 @@ export const AgentForm: React.FC<Props> = ({
               Optimizado para carga ágil en finca rural. Los campos vacíos conservan los datos ya existentes en la planilla.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCargarEjemplo}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-vinotinto-700" />
-            Cargar ejemplo nuevo
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              onClick={handleCargarEjemplo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-vinotinto-700" />
+              Cargar ejemplo nuevo
+            </button>
+          )}
         </div>
 
         {/* SELECTOR DE TIPO DE TRÁMITE */}
@@ -287,7 +341,7 @@ export const AgentForm: React.FC<Props> = ({
           <div className="mt-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
               <Search className="w-3.5 h-3.5 text-vinotinto-700" />
-              <span>Buscar productor en la planilla (por DNI o Nombre):</span>
+              <span>Buscar productor (nombre, DNI o distrito) en registros locales y padrón:</span>
             </label>
             <input
               type="text"
@@ -319,6 +373,56 @@ export const AgentForm: React.FC<Props> = ({
                   </button>
                 ))}
               </div>
+            )}
+
+            {/* Búsqueda en el padrón real de Google Sheets */}
+            {buscandoSheets && (
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500 font-medium">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-vinotinto-700" />
+                <span>Buscando en el padrón de Google Sheets...</span>
+              </div>
+            )}
+
+            {!buscandoSheets && resultadosSheetsFiltrados.length > 0 && (
+              <div className="mt-2 bg-white rounded-lg border border-emerald-200 shadow-lg divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                <div className="px-2.5 py-1.5 bg-emerald-50 text-[10px] font-bold uppercase tracking-wide text-emerald-800 flex items-center gap-1.5">
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Encontrados en la planilla (padrón)
+                </div>
+                {resultadosSheetsFiltrados.map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => handleSeleccionarProductor(prod)}
+                    className="w-full text-left p-2.5 hover:bg-emerald-50/60 text-xs transition-colors flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">{prod.apellidoNombre}</div>
+                      <div className="text-slate-500 text-[11px]">
+                        DNI: {prod.dni || 'S/D'} · Distrito: {prod.distrito || 'S/D'}
+                        {prod.filaSheets ? ` · Fila ${prod.filaSheets}` : ''}
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      Seleccionar
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {!buscandoSheets && busquedaSheetsEjecutada && resultadosSheetsFiltrados.length === 0 && !errorBusquedaSheets && (
+              <p className="mt-2 text-[11px] text-slate-500 flex items-center gap-1">
+                <Info className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                <span>No se encontraron coincidencias en el padrón de la planilla.</span>
+              </p>
+            )}
+
+            {errorBusquedaSheets && (
+              <p className="mt-2 text-[11px] text-red-600 flex items-center gap-1 font-medium">
+                <Info className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{errorBusquedaSheets}</span>
+              </p>
             )}
 
             {productorSeleccionado && (

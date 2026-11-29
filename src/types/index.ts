@@ -1,6 +1,6 @@
 export type EstadoRegistro = 'LOCAL' | 'PENDIENTE' | 'CONFIRMADO' | 'INACTIVO';
 
-export type TipoTramite = 'ALTA' | 'ACTUALIZACION';
+export type TipoTramite = 'ALTA' | 'ACTUALIZACION' | 'BAJA' | 'RESTAURACION';
 
 export type RolUsuario = 'AGENTE' | 'ADMINISTRADOR';
 
@@ -66,6 +66,8 @@ export interface RegistroProductorVid {
   enviadoSheets: boolean;
   filaSheets?: number;
   historial: EntradaHistorial[];
+  // Campos que se deben borrar explícitamente en la planilla (uso transitorio, no se persiste)
+  camposLimpiar?: string[];
 }
 
 

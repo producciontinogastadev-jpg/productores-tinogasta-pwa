@@ -26,7 +26,7 @@ NO BORRAR NADA. Solo actualizar estado y notas.
 - [EN_PROCESO] Configurar proyecto en Firebase Console con la cuenta de Google dedicada del proyecto (2026-11-13)
 - [HECHO] Validar la interfaz del piloto y la persistencia local en ejecución con el usuario (2026-11-23)
 - [HECHO] Conectar Webhook de Google Apps Script para inserción y actualización real en Google Sheets (Etapa 7) (Propuesta 1) - Webhook desplegado, verificado en vivo con la hoja REGISTRO (10.324 filas) y servicio src/services/sheets.ts integrado (2026-11-23).
-- [PENDIENTE] Ejecutar y aprobar las pruebas de aceptación cuando exista el formulario, la PWA y el destino de prueba (Propuesta 1)
+- [EN_PROCESO] Ejecutar y aprobar las pruebas de aceptación cuando exista el formulario, la PWA y el destino de prueba (Propuesta 1). Flujo de oficina/Sheets implementado y compilado; verificación en vivo pendiente de la planilla definitiva (2026-11-25)
 - [HECHO] Configurar Netlify con despliegue continuo desde GitHub, variables de entorno y PWA online activa en https://productores-tinogasta-pwa-xry3.netlify.app/ (2026-11-23)
 - [HECHO] Propuesta 2 (Mapa y Planificador de Visitas): 01_idea_general + 02_componentes_detallados + 03_pasantia + 04_seminario completos (2026-10-20)
 - [HECHO] Propuesta 3 (Portal Web Informativo): 01_idea_general + 02_componentes_detallados + 03_pasantia + 04_seminario completos (2026-10-20)
@@ -39,7 +39,18 @@ NO BORRAR NADA. Solo actualizar estado y notas.
 - [HECHO] Completar ETAPAS 4-8 con detalle (Prop1) (2026-10-20)
 - [EN_PROCESO] Mantener la bitácora formal y REGISTRO_SESIONES.md actualizados al cierre de cada sesión del proyecto
 - [PENDIENTE] Actualizar y entregar las etapas de Seminario en el orden establecido, junto con el avance del piloto
-- [PENDIENTE] **Push final code to GitHub** y habilitar despliegue automático en Netlify (incluye .env.local con VITE_SHEETS_URL)
+- [HECHO] **Push final code to GitHub** y habilitar despliegue automático en Netlify (incluye .env.local con VITE_SHEETS_WEBHOOK_URL). Código compilado y subido (2026-11-29)
+- [HECHO] Incorporar búsqueda en vivo del padrón de Google Sheets en el formulario del agente y en el panel de Oficina, con ficha de solo lectura (2026-11-25)
+- [HECHO] Confirmación segura: si Google Sheets falla, el registro queda PENDIENTE y puede reintentarse; el historial completo se persiste en IndexedDB y Firestore (2026-11-25)
+- [HECHO] Propagar correcciones de registros ya confirmados a la fila exacta de Sheets y evitar altas duplicadas en actualizaciones (2026-11-25)
+- [HECHO] Propagar bajas lógicas y restauraciones a Sheets con prefijo [BAJA LOGICA]/[RESTAURADO] en Observaciones (2026-11-29)
+- [HECHO] Completar la edición de todos los campos en Oficina y el borrado explícito de valores (PA-11) (2026-11-29)
+- [HECHO] Agregar íconos PNG 192/512, caché v2 del Service Worker, división del bundle y telemetría según conectividad real (2026-11-29)
+- [HECHO] Ocultar "Cargar ejemplo nuevo" fuera del entorno de desarrollo (2026-11-29)
+- [HECHO] Evitar la siembra de datos ficticios en producción; el modo simulación de Sheets queda limitado al entorno de desarrollo (2026-11-25)
+- [HECHO] Revisión de seguridad del repositorio: archivos sensibles removidos del historial Git y respaldados fuera del repositorio (2026-11-25)
+- [PENDIENTE] Rotar credenciales de la cuenta del proyecto y cambiar el repositorio a privado con la cuenta propietaria (2026-11-25)
+- [PENDIENTE] Redesplegar el Webhook en la planilla definitiva y verificar en vivo búsqueda, alta, actualización y edición (2026-11-25)
 - [CANCELADO] Seleccionar paleta y logo institucional como requisito previo del piloto (no necesario para el flujo mínimo)
 - [CANCELADO] Preparar capturas promocionales (fuera de las entregas activas actuales)
 - [CANCELADO] Redactar sección Información importante y FAQ (fuera del alcance mínimo actual)
