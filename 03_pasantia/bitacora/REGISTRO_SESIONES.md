@@ -284,3 +284,12 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Bloqueos:** el fix aún no está desplegado. El `Listen/channel 400` y la redirección del manifiesto a SSO deben reevaluarse en el dominio Production.
 - **Siguiente paso:** publicar el fix, revisar que la fila 3854 no se duplique y volver a confirmar solo cuando el estado indique que Sheets ya recibió el cambio.
 
+### 2026-12-03 — Sesión 33: Confirmación completada tras el fix
+
+- **Objetivo:** registrar el resultado remoto de la corrección para la réplica en Firestore.
+- **Hecho:** Vercel reportó como completado el deployment del commit `e107969`; el usuario confirmó que pudo completar la confirmación del alta tras el despliegue.
+- **Decisión:** no volver a enviar el mismo registro a Sheets. Mantener como pendiente separada la redirección SSO del manifiesto en la URL de deployment.
+- **Validación:** confirmación funcional reportada por el usuario. La última consola muestra Firebase inicializado y Service Worker registrado; no se informó un nuevo error de `setDoc`.
+- **Archivos:** `PENDIENTES.md`, contexto y checklist de `05_plan_piloto/`, Etapa 5 y bitácoras.
+- **Próximo paso:** probar desde el dominio Production y revisar Deployment Protection si `/manifest.json` continúa redirigiendo a SSO.
+

@@ -158,3 +158,9 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - En una prueba reportada por el usuario, Sheets confirmó la escritura en la fila 3854, pero `setDoc()` rechazó el guardado del padrón porque el objeto incluía `productorExistenteId: undefined`.
 - Se corrigió localmente la construcción del documento para omitir el campo opcional. El Service Worker también se ajustó para no interceptar ni cachear peticiones cross-origin o rutas `/api/`; se incrementó la versión de caché para retirar entradas anteriores.
 - Build y seis pruebas automatizadas pasaron. Falta desplegar y comprobar que el reintento complete Firestore sin repetir la escritura a Sheets. El error `Listen/channel 400` se debe volver a evaluar después del cambio; aún no está diagnosticado.
+
+## Resultado tras desplegar la corrección (2026-12-03)
+
+- El commit `e107969` quedó desplegado según el estado de Vercel y el usuario confirmó que pudo completar la confirmación del alta.
+- La consola posterior solo reportó la redirección del manifiesto a SSO y el aviso obsoleto del meta tag Apple. La redirección de SSO sigue pendiente para el dominio de deployment; es independiente de la confirmación ya completada.
+- No volver a confirmar el mismo registro. Si el error del listener Firestore 400 reaparece, revisarlo separadamente; no apareció en el último log compartido.
