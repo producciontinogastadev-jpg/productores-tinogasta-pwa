@@ -62,6 +62,7 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 - Guardar temporalmente los registros sin conexión en almacenamiento local persistente del navegador (evaluar IndexedDB).
 - Mostrar claramente si cada registro está guardado localmente, pendiente de sincronización, sincronizado o requiere atención.
 - Reintentar la sincronización al recuperar conexión, sin crear registros duplicados.
+- Cuando se habilite Firebase, descargar explícitamente el padrón activo completo al almacenamiento local antes de las salidas de campo; mostrar su disponibilidad y fecha de actualización.
 - Probar cierre/reapertura de la aplicación y pérdida/restauración de conectividad.
 
 **Criterio de salida:** un registro puede cargarse sin conexión y permanece disponible en el dispositivo hasta sincronizarse.
@@ -73,9 +74,15 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 - Crear el proyecto de Firebase con la cuenta dedicada, una vez acordado el formulario.
 - Configurar el método de autenticación y los usuarios mínimos del piloto.
 - Definir reglas de acceso de Firestore para limitar lectura y escritura a usuarios autorizados.
+- Mantener colecciones separadas para el padrón aprobado y para las solicitudes pendientes.
+- Definir una clave estable que vincule productor, fila de Sheets y solicitudes; no asumir que el DNI o número de fila es único/estable sin validarlo.
 - No almacenar secretos de servidor ni credenciales de Google en la PWA.
 
 **Criterio de salida:** una persona autorizada puede iniciar sesión y los datos aprobados se guardan en Firebase con acceso restringido.
+
+**Avance al 2026-12-03:** login Email/Password, lectura de perfiles `usuarios/{uid}`, separación de vistas por rol y reglas de Firestore están implementados en el código versionado. Email/Password está habilitado y existen dos cuentas temporales de prueba con UID verificados. La colección `usuarios` sigue vacía: el formulario para crear documentos no llegó a abrirse y no hubo escrituras. No se considera cumplido el criterio de salida; faltan crear los perfiles, publicar y probar las reglas, y comprobar el flujo remoto con las cuentas de prueba.
+
+**Actualización posterior del 2026-12-03:** se crearon y verificaron en Firestore los perfiles temporales `AGENTE` y `ADMINISTRADOR`, ambos activos. Las reglas locales y la consulta de la PWA se ajustaron para que el agente lea solo sus propias solicitudes y la oficina conserve acceso a toda la cola. El criterio de salida sigue pendiente: no se ha probado el login desde la PWA ni se han publicado/probado las reglas remotas.
 
 ## 6. Sincronizar la cola local con Firebase
 
@@ -84,6 +91,7 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 - Asignar un identificador estable a cada registro y diseñar reintentos idempotentes.
 - Conservar el registro local si la sincronización falla; mostrar el error de forma comprensible.
 - Evitar enviar a Sheets registros que todavía no fueron revisados y confirmados.
+- Usar el padrón local de IndexedDB para buscar y precargar productores durante el trabajo sin conexión.
 
 **Criterio de salida:** los registros creados online u offline llegan una sola vez a Firebase y quedan pendientes de revisión.
 
@@ -92,6 +100,9 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 **Actividades**
 - Implementar la vista y acción de revisión conforme a los permisos acordados.
 - Después de confirmar, enviar el registro a la hoja y columnas definidas.
+- Tras confirmar en Sheets, actualizar la copia maestra de Firestore; si una de las escrituras falla, dejar un estado de reconciliación/reintento explícito.
+- Implementar el flujo inverso necesario para las ediciones manuales en Sheets, ya que el usuario confirmó que continuarán. Definir mecanismo, frecuencia y tratamiento de conflictos antes de prometer datos siempre idénticos.
+- Si una solicitud se basa en una copia vieja, comparar con la fila oficial y pedir reconciliación antes de aceptar.
 - Propagar también a la hoja las modificaciones/eliminaciones posteriores realizadas desde la PWA, localizando la fila mediante un identificador estable.
 - Aplicar la regla acordada de campos vacíos: conservar el valor existente; permitir borrar solo mediante una acción explícita.
 - Aplicar baja lógica a registros eliminados, conservar la fila y el historial, y definir quién puede consultar o restaurar registros inactivos.
@@ -112,10 +123,14 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 - Permisos: el agente solo carga; solo el administrador revisa/acepta, modifica, elimina lógicamente y restaura.
 - Auditoría mínima de usuario, fecha/hora, acción y campos modificados.
 - Comportamiento en teléfono y escritorio.
+- Búsqueda offline de un productor nunca consultado previamente, después de descargar el padrón completo.
+- Reconciliación de una edición manual de Sheets hacia Firestore y detección de una solicitud basada en una copia desactualizada.
 
 El detalle ejecutable de los casos está en `PRUEBAS_ACEPTACION.md`.
 
 **Criterio de salida:** los criterios de aceptación del piloto pasan con datos de prueba; las incidencias conocidas quedan registradas.
+
+**Avance parcial (2026-12-03):** en esa prueba específica se recorrió en navegador el flujo de demostración local con datos ficticios, desde una actualización offline hasta su aprobación local, sin conectar Firebase ni escribir en Sheets. La prueba controlada posterior de Sheets y su resultado inconcluso se registran en la actualización de alcance al final de este documento.
 
 ## 9. Preparar el despliegue y cerrar el piloto
 
@@ -134,3 +149,10 @@ El detalle ejecutable de los casos está en `PRUEBAS_ACEPTACION.md`.
 - Diseñar inicialmente con servicios que ofrezcan un nivel gratuito apropiado; revisar cuotas, cambios de planes y condiciones de uso antes de habilitar cada servicio.
 - No se puede garantizar costo cero para cualquier volumen o para siempre. Registrar cualquier límite que pueda afectar el piloto y obtener aprobación antes de activar una opción con costo.
 - No prometer ausencia absoluta de errores. Usar mapeo explícito de columnas, validaciones que no impidan cargas incompletas, identificadores estables, actualizaciones parciales, permisos, trazabilidad, manejo de fallos y pruebas con datos ficticios para reducir y detectar errores.
+
+## Actualización de alcance — 2026-12-03
+
+- La entrega inmediata es una demostración con datos ficticios; no se migrará el padrón ni se habilitará el uso con productores reales.
+- La PWA completó una prueba controlada de escritura ficticia en la hoja actualmente configurada y reportó la fila 3710. La lectura posterior del Webhook no devolvió resultados de búsqueda, por lo que PA-04 queda sin verificación independiente y no debe repetirse el alta hasta resolverlo. Esto no valida la planilla definitiva.
+- PA-19 valida únicamente el flujo local ficticio. Firebase remoto, las cuentas/perfiles, reglas publicadas, sincronización del padrón y protección del Webhook siguen pendientes.
+- El Seminario permanece abierto y se retomará después, según la decisión del usuario.

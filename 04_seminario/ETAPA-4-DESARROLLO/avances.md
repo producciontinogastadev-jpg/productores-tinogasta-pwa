@@ -44,4 +44,46 @@
 ## Verificación
 - Compilación de producción con TypeScript y Vite (`pnpm run build`) completada con éxito sin advertencias.
 - Servidor de desarrollo operativo en `http://localhost:3000`.
+
+## Actualización 2026-12-03: autenticación y perfiles por rol
+
+- Se reemplazó el selector libre de rol en producción por Firebase Authentication Email/Password y el perfil `usuarios/{uid}` de Firestore.
+- Se añadieron persistencia local de sesión, caché persistente Firestore en IndexedDB, pantalla de login, bloqueo para perfiles inexistentes/inactivos y visualización del rol autenticado.
+- Las reglas de Firestore ya no permiten lectura/escritura pública: requieren perfil activo; el agente crea solicitudes propias pendientes y el administrador gestiona registros.
+- Se añade `creadoPorUid` a las nuevas cargas. Los errores de sincronización dejan la carga en el dispositivo y se muestran; no se informa que llegó a Firebase sin confirmación.
+- Firebase Auth se separó en un chunk de producción independiente; el build final no genera advertencia por tamaño de chunk.
+- **Validación:** `npm.cmd run build` exitoso el 2026-12-03 (1607 módulos).
+- **Pendiente:** habilitar Email/Password, crear cuentas y perfiles autorizados, publicar/probar reglas y ejecutar los casos de aceptación. La protección del Webhook de Apps Script debe resolverse por separado.
+- **Estado de etapa:** avance parcial; la etapa no se declara finalizada. El usuario decidió posponer la continuación del Seminario.
 - Compilación revalidada el 2026-11-25 con los cambios de búsqueda, confirmación segura, historial y propagación de ediciones.
+
+## Actualización 2026-12-03: padrón disponible offline y demo ficticia
+
+- Se precisó el flujo: Sheets es la fuente oficial; Firestore conserva una copia consultable del padrón aprobado y una cola separada de solicitudes.
+- Se implementó en código una colección separada para el padrón, su copia local en IndexedDB, escucha de Firestore y búsqueda desde Agente/Oficina sin una consulta por búsqueda a Sheets.
+- La demo solo carga datos sintéticos en `demo_padron_productores` durante desarrollo; las escrituras reales a Sheets quedan simuladas en desarrollo por defecto.
+- Se acordó que el padrón activo completo deberá estar descargado en el dispositivo antes del trabajo offline. Las ediciones manuales en Sheets continuarán y requieren reconciliación hacia Firestore; una solicitud con copia antigua debe revisarse antes de aceptarse.
+- **Validación:** build TypeScript/Vite exitoso; búsqueda ficticia verificada online y offline, sin llamadas al Webhook. No hay configuración `VITE_FIREBASE_*` local, por lo que la lectura en tiempo real de Firebase no fue probada.
+- **Pendiente:** probar el flujo con Firebase de desarrollo, definir clave estable, mecanismo/frecuencia de reconciliación Sheets→Firestore y marcador de frescura. No se cargó el Excel real y la etapa permanece abierta.
+
+## Actualización 2026-12-03: aprobación ficticia en modo local
+
+- Se habilitó que, sin Firebase configurado y solo en desarrollo, una solicitud ficticia guardada offline pase a una cola local de demostración al recuperar conexión.
+- Oficina puede aprobarla localmente; el padrón ficticio de IndexedDB se actualiza y la interfaz deja explícito que no se conectó Firebase ni se modificó Google Sheets.
+- **Validación:** recorrido de búsqueda offline, guardado local, recuperación de conexión y aprobación desde Oficina en navegador; cero solicitudes al Webhook. `npm.cmd run build` y `git diff --check` pasaron.
+- **Límite:** no equivale a sincronización en tiempo real ni a una aceptación remota; Firebase, reglas, cuentas y escritura real en una planilla autorizada siguen pendientes.
+- **Estado de etapa:** avance parcial; no se declara finalizada.
+
+## Actualización 2026-12-03: prueba ficticia controlada de Sheets
+
+- Se hizo una única escritura real autorizada en desarrollo con un registro ficticio. La PWA informó éxito y fila 3710.
+- La lectura posterior mediante `action=buscar` devolvió el estado general del Webhook en vez del resultado esperado. No se confirmó la fila ni el contenido escrito de forma independiente; no repetir el POST hasta verificar la implementación activa.
+- El servidor local con escritura habilitada temporalmente se detuvo. Esta prueba no valida Firebase, Auth, reglas, fórmula AH ni habilita datos reales.
+- **Estado de etapa:** avance parcial. La etapa de Seminario permanece abierta por decisión del usuario.
+
+## Actualización 2026-12-03: inspección remota de Firebase
+
+- Se comprobó de forma no destructiva que el proyecto `productores-tinogasta` tiene Cloud Firestore y la colección `registros_productores`; no se inspeccionó el contenido de los documentos ni se modificaron datos.
+- El usuario habilitó Email/Password y la consola mostró el proveedor como habilitado. No se crearon cuentas ni se publicaron/probaron reglas.
+- **Resultado:** la sincronización remota desde la PWA y el recorrido aprobado hasta Sheets siguen sin validarse. El código local ya implementa esos pasos, pero faltan la configuración del proveedor, perfiles autorizados, credenciales de app y verificación de reglas/publicación.
+- **Estado de etapa:** avance parcial; la etapa permanece abierta.

@@ -9,6 +9,27 @@ NO BORRAR NADA. Solo actualizar estado y notas.
 - Enfoque vigente (2026-11-09): solo desarrollar Propuesta 1. Propuestas 2 y 3 quedan como antecedentes; para Pasantía mantener la bitácora y para Seminario entregar por etapas.
 
 ## PENDIENTES GLOBALES
+- [REVISION] Verificar la escritura ficticia controlada en Sheets: la PWA informó éxito en la fila 3710, pero `action=buscar` devolvió la respuesta de estado y no resultados. No repetir el POST; comprobar la versión desplegada y localizar la fila con la persona responsable. Retirar el registro ficticio solo después de identificarlo con certeza (2026-12-03).
+- [HECHO] Acordar que la entrega inmediata será una demostración con datos ficticios, sin migración del padrón ni uso con productores reales. Si Oficina no acepta una solicitud, permanece pendiente sin estado de rechazo (2026-12-03).
+- [HECHO] Detener el servidor local que tenía habilitada temporalmente la escritura real en desarrollo; la variable se configuró solo en el proceso y no en `.env.local` (2026-12-03).
+- [HECHO] Implementar autenticación Firebase Email/Password, perfiles de rol, vistas protegidas y reglas Firestore; build validado (2026-12-03). Falta configurar/probar el proyecto remoto.
+- [HECHO] Habilitar el proveedor Email/Password en Firebase Authentication; el usuario lo activó y la consola mostró el estado Habilitada (2026-12-03).
+- [EN_PROCESO] Completar configuración remota de autenticación: los perfiles temporales `AGENTE` y `ADMINISTRADOR` ya están creados y verificados en `usuarios`; falta configurar la app, probar el login, publicar/probar las reglas y ejecutar pruebas de acceso por rol. Las reglas locales ya limitan al agente a leer sus propias solicitudes; todavía no se publicaron.
+- [HECHO] Ajustar la consulta de Firestore para que el agente filtre sus solicitudes por UID y la oficina conserve la lectura completa de la cola (build verificado; reglas no publicadas) (2026-12-03).
+- [HECHO] Crear y verificar los perfiles temporales de prueba `AGENTE` y `ADMINISTRADOR` en Firestore, ambos con `activo: true` (2026-12-03). No se registraron UID ni contraseñas.
+- [PENDIENTE] Proteger en servidor el Webhook público de Apps Script antes de cargar o exponer datos reales; Auth y reglas Firestore no protegen llamadas directas al Webhook (2026-12-03).
+- [HECHO] Acordar que Sheets es la fuente oficial, Firestore una copia consultable del padrón aprobado más una cola separada, y que las búsquedas de campo deben usar una copia local descargada antes de trabajar offline (2026-12-03). Las ediciones manuales en Sheets continuarán.
+- [EN_PROCESO] Adaptar búsqueda de Agente/Oficina al padrón separado y a IndexedDB. La demo ficticia ya busca localmente; faltan configurar/probar la lectura real de Firestore e importar el padrón autorizado.
+- [PENDIENTE] Definir la clave estable del productor, el mecanismo/frecuencia de sincronización de ediciones manuales Sheets→Firestore y la detección/reconciliación de cambios concurrentes (2026-12-03).
+- [PENDIENTE] Implementar estado/fecha de actualización de la copia local y exigir su descarga antes del trabajo de campo; Firestore cache por sí sola no garantiza el padrón completo offline.
+- [HECHO] Preparar una colección `demo_padron_productores` separada y muestras sintéticas; no importar el Excel real. Las escrituras reales a Sheets en desarrollo permanecen deshabilitadas por defecto; la única excepción fue la prueba ficticia autorizada y documentada arriba (2026-12-03).
+- [EN_PROCESO] Verificar la configuración de Firebase para la demo: el proyecto `productores-tinogasta` ya tiene Cloud Firestore y la colección `registros_productores`; Email/Password aparece habilitado. La revisión de nombres en `.env.local` confirmó que solo está definida `VITE_SHEETS_WEBHOOK_URL`; no hay variables `VITE_FIREBASE_*`. No se inspeccionó el contenido de documentos ni se modificaron datos. Siguen sin validar el login desde la PWA, las reglas publicadas, la escucha en tiempo real y el flujo remoto. La simulación local no sustituye estas pruebas (2026-12-03).
+- [HECHO] Validar en navegador la demostración local ficticia offline → cola de revisión → aprobación local; se comprobó que no se llamó al Webhook ni se modificó Google Sheets (2026-12-03). Esto no cuenta como prueba de sincronización remota.
+- [PENDIENTE] No usar el piloto con productores reales hasta migrar/validar el padrón autorizado y proteger el Webhook; el usuario decidió que la entrega inmediata será una demostración, no operación productiva (2026-12-03).
+- [PENDIENTE] Seguir el checklist de preparación para la demostración del viernes 2026-12-04; no migrar el padrón ni habilitar operación real: `05_plan_piloto/PLAN_PUESTA_EN_MARCHA_2026-12-04.md`.
+- [PENDIENTE] Retomar las entregas de Seminario más adelante; el usuario decidió no completarlas para la fecha inmediata de Pasantía (2026-12-03).
+- [NOTA] La app versionada se encuentra en la raíz Git y hay una copia distinta no trackeada en `Propuestas/Propuesta 1 - Alta y Actualizacion Controlada/`; consolidar la fuente antes de volver a desplegar.
+- [NOTA] Base Git previa a los cambios de autenticación: `367e47a` (2026-11-29). Los cambios de esta sesión no tienen commit todavía.
 - [HECHO] Aclarar alcance único de Propuesta 1 y crear instrucciones/skill para actualizar bitácora y Seminario en paralelo (2026-11-09)
 - [HECHO] Crear registro maestro de sesiones y establecer su actualización obligatoria al cierre de cada sesión (2026-11-09)
 - [HECHO] Crear checklist de preparación antes del desarrollo y vincularla al roadmap y Seminario (2026-11-09)
@@ -17,7 +38,7 @@ NO BORRAR NADA. Solo actualizar estado y notas.
 - [HECHO] Relevar el rubro piloto (VID), los campos, las reglas de carga/revisión y las columnas de la planilla a partir del archivo real de la Secretaría (Propuesta 1) (2026-11-13)
 - [HECHO] Definir que en actualizaciones un campo vacío conserva el valor anterior, que borrar requiere acción explícita y que cambios posteriores se reflejan en la planilla (2026-11-09)
 - [HECHO] Definir eliminación lógica, acceso/restauración por un único usuario administrativo y registro de quién realiza cambios (2026-11-09)
-- [HECHO] Definir que el agente solo carga/envía y que el administrador revisa/acepta (2026-11-09); falta implementar y verificar permisos
+- [HECHO] Definir que el agente solo carga/envía y que el administrador revisa/acepta (2026-11-09); autenticación y reglas implementadas en código (2026-12-03), falta despliegue y verificación remota
 - [CANCELADO] Guardar valores anteriores/nuevos en el historial del MVP; mejora opcional posterior a la pasantía (2026-11-09)
 - [HECHO] Completar DECISIONES_PENDIENTES.md con los campos de VID, hoja REGISTRO en Sheets y reglas observadas (2026-11-13)
 - [HECHO] Construir la interfaz del piloto (React + TypeScript + Vite + Tailwind) con datos ficticios para validar vistas de Agente (móvil) y Oficina (escritorio) antes de conectar Firebase (2026-11-13)

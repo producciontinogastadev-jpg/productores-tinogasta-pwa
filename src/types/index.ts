@@ -4,6 +4,13 @@ export type TipoTramite = 'ALTA' | 'ACTUALIZACION' | 'BAJA' | 'RESTAURACION';
 
 export type RolUsuario = 'AGENTE' | 'ADMINISTRADOR';
 
+export interface PerfilUsuario {
+  email: string;
+  nombre: string;
+  rol: RolUsuario;
+  activo: boolean;
+}
+
 export interface FactoresClimaticos {
   heladasTardias: boolean; // Col AQ
   lluvia: boolean;         // Col AR
@@ -60,6 +67,7 @@ export interface RegistroProductorVid {
   // Metadatos de sincronización y control de flujo
   estado: EstadoRegistro;
   creadoPor: string;
+  creadoPorUid?: string;
   fechaCreacion: string;
   fechaRevision?: string;
   revisadoPor?: string;
@@ -69,5 +77,9 @@ export interface RegistroProductorVid {
   // Campos que se deben borrar explícitamente en la planilla (uso transitorio, no se persiste)
   camposLimpiar?: string[];
 }
+
+export type ProductorPadron = RegistroProductorVid & {
+  actualizadoEn?: string;
+};
 
 

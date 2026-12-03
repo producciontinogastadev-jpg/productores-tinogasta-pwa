@@ -2,6 +2,12 @@
 
 Estas pruebas definen el mínimo que debe funcionar para considerar validado el piloto. Ejecutarlas con datos ficticios en un entorno de prueba antes de usar datos reales.
 
+## Alcance de la entrega inmediata — 2026-12-03
+
+- La entrega prevista es una demostración con datos ficticios; no incluye migrar el padrón ni habilitar operación con productores reales.
+- Una prueba controlada en la hoja configurada recibió una respuesta de éxito de la PWA con fila informada `3710`. La lectura posterior con `action=buscar` devolvió el estado general del Webhook, no resultados de búsqueda. No es una validación de la planilla definitiva; la fila y la versión desplegada no están verificadas de forma independiente. No repetir el alta hasta resolverlo.
+- La prueba de Sheets no demuestra autenticación ni sincronización con Firebase.
+
 ## Alcance fijado
 
 - El agente inicia sesión desde un celular y solo puede cargar/enviar el formulario del rubro piloto. No puede revisar, modificar, eliminar, restaurar ni administrar registros.
@@ -30,23 +36,29 @@ Si un prerequisito todavía no está definido, mantener el caso como **Bloqueado
 
 | ID | Escenario y pasos | Resultado esperado | Estado |
 |---|---|---|---|
-| PA-01 | Iniciar sesión como agente desde un celular. Abrir la PWA y revisar las opciones disponibles. | La sesión queda activa durante el uso normal y el agente solo ve el formulario del rubro piloto y las acciones necesarias para cargar/enviar. No ve controles de revisión, administración, edición/eliminación de registros sincronizados ni restauración. | Pendiente |
+| PA-01 | Iniciar sesión como agente desde un celular. Abrir la PWA y revisar las opciones disponibles. | La sesión queda activa durante el uso normal y el agente solo ve el formulario del rubro piloto y las acciones necesarias para cargar/enviar. No ve controles de revisión, administración, edición/eliminación de registros sincronizados ni restauración. | Perfil temporal provisionado; falta configurar Firebase en la app y probar en Firebase/dispositivo |
 | PA-02 | Como agente, cargar un registro ficticio con los campos que se tengan y dejar vacíos otros campos. Guardarlo/enviarlo. | Se puede guardar sin completar los campos que están ausentes; los datos disponibles se conservan y no se muestran bloqueos por los datos en blanco. | Implementado; pendiente prueba en vivo |
-| PA-03 | Enviar una carga con conexión y abrir la bandeja desde la computadora como administrador. | El registro aparece una sola vez, asociado a la identidad del agente, y queda pendiente de revisión; todavía no está incorporado a la planilla. | Bloqueado por autenticación Firebase |
-| PA-04 | Como administrador, revisar un registro pendiente y aceptarlo para envío. | El registro se incorpora a la hoja y columnas acordadas. Los datos se corresponden con la carga y no se altera información o fórmulas ajenas. | Implementado; pendiente prueba en vivo con planilla nueva |
-| PA-05 | Como agente, navegar fuera del formulario y volver a la PWA durante el uso normal con conexión. | La sesión continúa activa y el agente no tiene que volver a iniciar sesión en cada uso normal del mismo dispositivo. | Pendiente de implementación |
+| PA-03 | Enviar una carga con conexión y abrir la bandeja desde la computadora como administrador. | El registro aparece una sola vez, asociado a la identidad del agente, y queda pendiente de revisión; todavía no está incorporado a la planilla. | Perfiles provisionados y consulta por rol ajustada; faltan reglas publicadas y prueba en vivo |
+| PA-04 | Como administrador, revisar un registro pendiente y aceptarlo para envío. | El registro se incorpora a la hoja y columnas acordadas. Los datos se corresponden con la carga y no se altera información o fórmulas ajenas. | Prueba ficticia controlada 2026-12-03: la PWA informó éxito y fila 3710; la lectura posterior no devolvió resultados. Verificación independiente pendiente; no repetir el POST. No valida Firebase, mapeo completo ni fórmula AH. |
+| PA-05 | Como agente, navegar fuera del formulario y volver a la PWA durante el uso normal con conexión. | La sesión continúa activa y el agente no tiene que volver a iniciar sesión en cada uso normal del mismo dispositivo. | Persistencia de sesión implementada; pendiente prueba en navegador/PWA |
 | PA-06 | Iniciar sesión como agente con conexión, luego activar modo avión. Cargar un registro ficticio y cerrar/reabrir la PWA antes de reconectar. | La carga queda guardada en el dispositivo y sigue disponible tras cerrar/reabrir. La PWA muestra que aún no se sincronizó; no afirma que el dato llegó a Firebase. | Implementado con IndexedDB; pendiente prueba en vivo |
 | PA-07 | Con PA-06 pendiente, restaurar conexión y esperar/solicitar sincronización. | El registro llega a Firebase una sola vez y pasa a pendiente de revisión. Si se reintenta, no se duplica. | Implementado; pendiente prueba en vivo con Firebase configurado |
 | PA-08 | Interrumpir la conexión durante el intento de sincronización y luego recuperarla. | El registro no se pierde; se indica que sigue pendiente y se puede reintentar sin generar duplicados. | Implementado; pendiente prueba en vivo |
-| PA-09 | Como agente, intentar abrir una URL/acción administrativa o modificar/revisar un registro ya sincronizado. | El acceso se deniega también en el backend/reglas de datos; ocultar el botón por sí solo no cuenta como control suficiente. | Bloqueado por autenticación y reglas |
+| PA-09 | Como agente, intentar abrir una URL/acción administrativa, leer una solicitud de otro agente o modificar/revisar un registro sincronizado. | Solo puede leer sus propias solicitudes; la lectura de otras solicitudes y las acciones administrativas se deniegan también en las reglas. | Reglas y consulta por UID implementadas localmente; pendientes de publicar/probar. Webhook requiere protección independiente |
 | PA-10 | Como administrador, editar un registro existente dejando vacío un campo que ya tiene valor; guardar. | El campo conserva el valor anterior y solo se reflejan los campos efectivamente modificados. Los cambios se propagan a la fila correcta de la planilla. | Implementado; pendiente prueba en vivo |
 | PA-11 | Como administrador, borrar explícitamente un valor de campo, si esa acción está incluida en el formulario aprobado. | Se borra solamente el valor seleccionado; los demás campos permanecen iguales. La acción queda registrada. | Implementado con `camposLimpiar`; pendiente prueba en vivo |
 | PA-12 | Como administrador, modificar un registro ya incorporado a la planilla. | Se actualiza el registro/fila correspondiente una sola vez; no se crea una fila duplicada ni se sobrescriben columnas ajenas. | Implementado con `filaSheets`; pendiente prueba en vivo |
 | PA-13 | Como administrador, eliminar lógicamente un registro ya incorporado y luego consultar/restaurar los inactivos. | El registro queda marcado como inactivo en la PWA y la planilla; la fila/historial se conserva y solo el administrador puede restaurarlo. | Implementado con prefijo en Observaciones de Sheets; pendiente prueba en vivo |
 | PA-14 | Modificar, dar de baja y restaurar un registro como administrador; consultar el historial mínimo. | Cada acción muestra el usuario responsable, fecha/hora, acción y campos modificados, sin requerir guardar valores anteriores/nuevos. | Implementado y persistido; pendiente prueba en vivo |
 | PA-15 | Revisar el uso de servicios y límites antes de publicar/habilitar facturación. | El piloto puede probarse con los niveles gratuitos elegidos o se informa y obtiene aprobación antes de activar cualquier servicio pago. | Pendiente de verificación de cuotas |
+| PA-16 | Con conexión, descargar el padrón completo a un dispositivo de agente; ponerlo en modo avión y buscar un productor que nunca se consultó en ese dispositivo. | Se muestra y puede seleccionarse desde la copia local, sin petición a Sheets. La PWA indica el estado/antigüedad de la copia. | Búsqueda local implementada para datos ficticios; descarga completa remota y prueba Firebase pendientes |
+| PA-17 | Seleccionar un productor ficticio offline, crear una actualización y cerrar/reabrir la PWA. Reconectar y revisar en Oficina. | La solicitud se conserva localmente, sincroniza una sola vez a la cola y no reemplaza el padrón oficial antes de la aceptación. | Pendiente de prueba de punta a punta con Firebase |
+| PA-18 | Cambiar directamente una ficha ficticia en Sheets; reconciliarla a Firestore; simular una solicitud offline hecha con la versión anterior. | La copia Firestore/dispositivo se actualiza mediante el proceso acordado y Oficina detecta/reconcilia el conflicto antes de aceptar. | Pendiente: definir e implementar sincronización manual Sheets→Firestore |
+| PA-19 | Solo en desarrollo sin Firebase: buscar un productor ficticio offline, guardar una actualización, recuperar conexión, aprobarla desde Oficina y revisar el estado final. | La solicitud pasa de almacenamiento local a una cola local de demostración; Oficina puede aprobarla y actualizar el padrón ficticio local. La interfaz aclara que no se conectó Firebase ni se escribió en Sheets. | Validado en navegador el 2026-12-03; no sustituye PA-07 ni PA-17 |
 
 ## Aprobación del MVP
+
+La autenticación y las reglas añadidas el 2026-12-03 no se consideran aprobadas hasta completar PA-01, PA-03, PA-05 y PA-09 con perfiles de prueba. Las reglas de Firestore no protegen llamadas directas al Webhook de Apps Script.
 
 El piloto se considera aceptado cuando:
 
@@ -55,3 +67,5 @@ El piloto se considera aceptado cuando:
 3. La persona responsable valida el formulario del rubro y la ubicación de los datos en la planilla.
 4. Se documentan resultados y defectos conocidos, sin afirmar que el sistema está libre de todo error.
 5. Se aprueba el costo/uso de los servicios antes de habilitar opciones pagas o publicar el sitio.
+
+Una demostración local ficticia puede presentarse como avance, pero no equivale a la aceptación del piloto operativo.

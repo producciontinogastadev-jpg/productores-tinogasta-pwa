@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { RegistroProductorVid, FactoresClimaticos, TipoTramite } from '../types';
+import React, { useState } from 'react';
+import { ProductorPadron, RegistroProductorVid, FactoresClimaticos, TipoTramite } from '../types';
 import { DISTRITOS_TINOGASTA, VARIEDADES_VID } from '../data/mockData';
-import { buscarProductoresEnSheets } from '../services/sheets';
 import {
   Save,
   Sparkles,
@@ -12,22 +11,24 @@ import {
   UserCheck,
   UserPlus,
   RefreshCw,
-  Loader2,
-  FileSpreadsheet,
 } from 'lucide-react';
 
 interface Props {
   isOnline: boolean;
-  onGuardarRegistro: (registro: RegistroProductorVid) => void;
+  onGuardarRegistro: (registro: RegistroProductorVid) => Promise<boolean>;
   usuarioActual: string;
-  productoresRegistrados: RegistroProductorVid[];
+  productoresPadron: ProductorPadron[];
+  esDemoPadron: boolean;
+  esDemoLocal: boolean;
 }
 
 export const AgentForm: React.FC<Props> = ({
   isOnline,
   onGuardarRegistro,
   usuarioActual,
-  productoresRegistrados,
+  productoresPadron,
+  esDemoPadron,
+  esDemoLocal,
 }) => {
   // Trámite: ALTA vs ACTUALIZACION
   const [tipoTramite, setTipoTramite] = useState<TipoTramite>('ACTUALIZACION');
@@ -68,68 +69,21 @@ export const AgentForm: React.FC<Props> = ({
 
   // UI Feedback
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
   // Auto-calculated Hectares: supM2 / 10000
   const supHaCalculada = typeof supM2 === 'number' && supM2 > 0 ? (supM2 / 10000).toFixed(4) : '';
 
   // Filtrado de productores registrados para búsqueda rápida
   const resultadosBusqueda = busquedaProductor.trim()
-    ? productoresRegistrados.filter(
+    ? productoresPadron.filter(
         (p) =>
           p.apellidoNombre.toLowerCase().includes(busquedaProductor.toLowerCase()) ||
           p.dni.includes(busquedaProductor.trim()) ||
+          p.nroRegistro.toLowerCase().includes(busquedaProductor.toLowerCase()) ||
           p.distrito.toLowerCase().includes(busquedaProductor.toLowerCase())
       )
     : [];
-
-  // Búsqueda en el padrón real de Google Sheets (bajo demanda, con debounce)
-  const [resultadosSheets, setResultadosSheets] = useState<RegistroProductorVid[]>([]);
-  const [buscandoSheets, setBuscandoSheets] = useState(false);
-  const [errorBusquedaSheets, setErrorBusquedaSheets] = useState<string | null>(null);
-  const [busquedaSheetsEjecutada, setBusquedaSheetsEjecutada] = useState(false);
-
-  useEffect(() => {
-    if (tipoTramite !== 'ACTUALIZACION') return;
-
-    const texto = busquedaProductor.trim();
-    if (texto.length < 2) {
-      setResultadosSheets([]);
-      setErrorBusquedaSheets(null);
-      setBusquedaSheetsEjecutada(false);
-      return;
-    }
-
-    let cancelado = false;
-    const timer = window.setTimeout(async () => {
-      setBuscandoSheets(true);
-      const resultado = await buscarProductoresEnSheets(texto);
-      if (cancelado) return;
-      setBuscandoSheets(false);
-      setBusquedaSheetsEjecutada(true);
-      if (resultado.success) {
-        setResultadosSheets(resultado.productores);
-        setErrorBusquedaSheets(null);
-      } else {
-        setResultadosSheets([]);
-        setErrorBusquedaSheets(resultado.error || 'No se pudo consultar el padrón.');
-      }
-    }, 600);
-
-    return () => {
-      cancelado = true;
-      window.clearTimeout(timer);
-    };
-  }, [busquedaProductor, tipoTramite]);
-
-  const resultadosSheetsFiltrados = resultadosSheets.filter((s) => {
-    const yaListado = resultadosBusqueda.some(
-      (p) =>
-        (p.id && p.id === s.id) ||
-        (p.dni && s.dni && p.dni === s.dni) ||
-        (p.nroRegistro && s.nroRegistro && p.nroRegistro === s.nroRegistro)
-    );
-    return !yaListado;
-  });
 
   const handleSeleccionarProductor = (p: RegistroProductorVid) => {
     setProductorSeleccionado(p);
@@ -137,7 +91,7 @@ export const AgentForm: React.FC<Props> = ({
 
     // Pre-cargar datos existentes
     setApellidoNombre(p.apellidoNombre);
-    setDni(p.dni);
+    setDni(/^[\d.\s-]*$/.test(p.dni) ? p.dni.replace(/\D/g, '') : '');
     setFechaNacimiento(p.fechaNacimiento);
     setTelefono(p.telefono);
     setDistrito(p.distrito || DISTRITOS_TINOGASTA[0]);
@@ -177,36 +131,37 @@ export const AgentForm: React.FC<Props> = ({
   const handleCargarEjemplo = () => {
     setTipoTramite('ALTA');
     setProductorSeleccionado(null);
-    setApellidoNombre('BORDÓN, MIGUEL ÁNGEL');
-    setDni('23145890');
-    setFechaNacimiento('1973-08-14');
-    setTelefono('3837429988');
-    setDistrito('SANTA ROSA');
+    setApellidoNombre('PRODUCTOR DEMO NO REAL - 2026');
+    setDni('');
+    setFechaNacimiento('');
+    setTelefono('');
+    setDistrito('ANILLACO');
     setGenero('MASC');
-    setNombreEmprendimiento('FINCA LA ESPERANZA');
-    setDomicilioEmprendimiento('Calle San Martín s/n');
-    setDomicilioParticular('Bº Centro, Santa Rosa');
+    setNombreEmprendimiento('FINCA FICTICIA PARA DEMOSTRACION');
+    setDomicilioEmprendimiento('DOMICILIO FICTICIO - SOLO PRUEBA');
+    setDomicilioParticular('DOMICILIO FICTICIO - SOLO PRUEBA');
     setResideEnPropiedad('SI');
     setSituacionTenencia('TITULO');
-    setSupTotal(4.0);
-    setVariedad('MALBEC');
-    setSupM2(25000);
+    setSupTotal(0.1);
+    setVariedad('CEREZA');
+    setSupM2(1000);
     setDestino('VENTA');
-    setRiego('GOTEO');
+    setRiego('MANTO');
     setMaquinaria('PROPIA');
     setFactoresClimaticos({
-      heladasTardias: true,
+      heladasTardias: false,
       lluvia: false,
       granizo: false,
-      zonda: true,
+      zonda: false,
       zondaTardio: false,
     });
-    setNivelDano('BAJO');
-    setObservaciones('Productor con bodega artesanal propia. Carga de relevamiento.');
+    setNivelDano('NINGUNO');
+    setObservaciones('DATOS FICTICIOS DE PRUEBA. BORRAR TRAS LA DEMOSTRACION.');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorGuardado(null);
 
     const variedadFinal = variedad === 'OTRA' && otraVariedad ? otraVariedad.toUpperCase() : variedad;
     const supHaNumero = supHaCalculada ? parseFloat(supHaCalculada) : '';
@@ -252,12 +207,20 @@ export const AgentForm: React.FC<Props> = ({
       ],
     };
 
-    onGuardarRegistro(nuevoRegistro);
+    let sincronizado = false;
+    try {
+      sincronizado = await onGuardarRegistro(nuevoRegistro);
+    } catch (error) {
+      setErrorGuardado(error instanceof Error ? error.message : 'No se pudo guardar el registro.');
+      return;
+    }
 
     setMensajeExito(
-      isOnline
-        ? `✓ ${tipoTramite === 'ACTUALIZACION' ? 'Actualización' : 'Alta'} enviada a Firebase (Pendiente de revisión por oficina).`
-        : `✓ ${tipoTramite === 'ACTUALIZACION' ? 'Actualización' : 'Alta'} guardada en el teléfono (Sin conexión). Se sincronizará al volver la señal.`
+      sincronizado
+        ? esDemoLocal
+          ? `✓ ${tipoTramite === 'ACTUALIZACION' ? 'Actualización' : 'Alta'} guardada en la cola local de demostración; Firebase no está conectado.`
+          : `✓ ${tipoTramite === 'ACTUALIZACION' ? 'Actualización' : 'Alta'} enviada a Firebase (Pendiente de revisión por oficina).`
+        : `✓ ${tipoTramite === 'ACTUALIZACION' ? 'Actualización' : 'Alta'} guardada en el teléfono. Todavía no se sincronizó con Firebase.`
     );
 
     // Reset Form
@@ -341,11 +304,17 @@ export const AgentForm: React.FC<Props> = ({
           <div className="mt-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
               <Search className="w-3.5 h-3.5 text-vinotinto-700" />
-              <span>Buscar productor (nombre, DNI o distrito) en registros locales y padrón:</span>
+              <span>Buscar productor (nombre, DNI, registro o distrito) en el padrón descargado:</span>
             </label>
+            <p className="text-[11px] text-slate-500 mb-2">
+              {esDemoPadron
+                ? `Datos ficticios de demostración: ${productoresPadron.length} productores disponibles localmente.`
+                : `${productoresPadron.length} productores disponibles en este dispositivo.`}
+              {' '}La búsqueda funciona sin conexión.
+            </p>
             <input
               type="text"
-              placeholder="Ej. Álvarez o 24890123..."
+              placeholder="Ej. Productor de prueba o DEMO-001..."
               value={busquedaProductor}
               onChange={(e) => setBusquedaProductor(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-vinotinto-600 bg-white"
@@ -375,53 +344,15 @@ export const AgentForm: React.FC<Props> = ({
               </div>
             )}
 
-            {/* Búsqueda en el padrón real de Google Sheets */}
-            {buscandoSheets && (
-              <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500 font-medium">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-vinotinto-700" />
-                <span>Buscando en el padrón de Google Sheets...</span>
-              </div>
-            )}
-
-            {!buscandoSheets && resultadosSheetsFiltrados.length > 0 && (
-              <div className="mt-2 bg-white rounded-lg border border-emerald-200 shadow-lg divide-y divide-slate-100 max-h-48 overflow-y-auto">
-                <div className="px-2.5 py-1.5 bg-emerald-50 text-[10px] font-bold uppercase tracking-wide text-emerald-800 flex items-center gap-1.5">
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Encontrados en la planilla (padrón)
-                </div>
-                {resultadosSheetsFiltrados.map((prod) => (
-                  <button
-                    key={prod.id}
-                    type="button"
-                    onClick={() => handleSeleccionarProductor(prod)}
-                    className="w-full text-left p-2.5 hover:bg-emerald-50/60 text-xs transition-colors flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">{prod.apellidoNombre}</div>
-                      <div className="text-slate-500 text-[11px]">
-                        DNI: {prod.dni || 'S/D'} · Distrito: {prod.distrito || 'S/D'}
-                        {prod.filaSheets ? ` · Fila ${prod.filaSheets}` : ''}
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                      Seleccionar
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {!buscandoSheets && busquedaSheetsEjecutada && resultadosSheetsFiltrados.length === 0 && !errorBusquedaSheets && (
+            {busquedaProductor.trim().length >= 2 && resultadosBusqueda.length === 0 && (
               <p className="mt-2 text-[11px] text-slate-500 flex items-center gap-1">
                 <Info className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                <span>No se encontraron coincidencias en el padrón de la planilla.</span>
+                <span>No se encontraron coincidencias en los datos disponibles en este dispositivo.</span>
               </p>
             )}
-
-            {errorBusquedaSheets && (
-              <p className="mt-2 text-[11px] text-red-600 flex items-center gap-1 font-medium">
-                <Info className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>{errorBusquedaSheets}</span>
+            {productoresPadron.length === 0 && (
+              <p role="status" className="mt-2 text-[11px] text-amber-700">
+                El padrón todavía no está disponible en este dispositivo. Conéctate y sincronízalo antes de salir al campo.
               </p>
             )}
 
@@ -448,12 +379,17 @@ export const AgentForm: React.FC<Props> = ({
               <Info className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
               <span>
                 <strong>Regla de oro:</strong> En actualizaciones, los campos en blanco conservarán el
-                valor ya registrado en Google Sheets. Solo debes cargar los datos que cambiaron.
+                valor de la copia local del padrón. Solo debes cargar los datos que cambiaron.
               </span>
             </p>
           </div>
         )}
 
+        {errorGuardado && (
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {errorGuardado}
+          </div>
+        )}
         {mensajeExito && (
           <div
             className={`mt-4 p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
@@ -484,7 +420,7 @@ export const AgentForm: React.FC<Props> = ({
             </h3>
             {productorSeleccionado && (
               <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Datos preexistentes en Sheets
+                Datos preexistentes del padrón (copia local)
               </span>
             )}
           </div>

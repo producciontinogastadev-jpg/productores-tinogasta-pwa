@@ -4,7 +4,10 @@ import { Wifi, WifiOff, User, ShieldCheck, Grape } from 'lucide-react';
 
 interface Props {
   rol: RolUsuario;
+  isDemoMode: boolean;
+  usuarioActual: string;
   onCambiarRol: (nuevoRol: RolUsuario) => void;
+  onCerrarSesion?: () => void;
   isOnline: boolean;
   onToggleOnline: () => void;
   colaPendienteCount: number;
@@ -12,7 +15,10 @@ interface Props {
 
 export const Navbar: React.FC<Props> = ({
   rol,
+  isDemoMode,
+  usuarioActual,
   onCambiarRol,
+  onCerrarSesion,
   isOnline,
   onToggleOnline,
   colaPendienteCount,
@@ -47,61 +53,61 @@ export const Navbar: React.FC<Props> = ({
 
         {/* Controls: Online toggle & Role selector */}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          {/* Simulated Connectivity Switch */}
-          <button
-            onClick={onToggleOnline}
-            title={isOnline ? 'Simular modo sin conexión (finca rural)' : 'Simular conexión recuperada'}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-sm ${
-              isOnline
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100/80'
-                : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100/80 animate-pulse'
-            }`}
-          >
-            {isOnline ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
-                <Wifi className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="hidden sm:inline font-semibold">Online</span>
-                <span className="text-[10px] font-normal text-emerald-700 hidden md:inline">(Con señal)</span>
-              </>
-            ) : (
-              <>
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                <WifiOff className="w-3.5 h-3.5 text-amber-700" />
-                <span>Offline</span>
-                <span className="text-[10px] font-normal text-amber-800 hidden md:inline">(En finca)</span>
-              </>
-            )}
-          </button>
-
-          {/* Role Switcher */}
-          <div className="flex bg-slate-100/90 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
-            <button
-              onClick={() => onCambiarRol('AGENTE')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                rol === 'AGENTE'
-                  ? 'bg-white text-vinotinto-900 font-extrabold shadow-sm ring-1 ring-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Agente Móvil</span>
-            </button>
-            <button
-              onClick={() => onCambiarRol('ADMINISTRADOR')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all relative ${
-                rol === 'ADMINISTRADOR'
-                  ? 'bg-white text-vinotinto-900 font-extrabold shadow-sm ring-1 ring-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Oficina Central</span>
-              {colaPendienteCount > 0 && (
-                <span className="w-2 h-2 rounded-full bg-blue-600 ml-0.5 animate-pulse"></span>
+          {isDemoMode && (
+            <>
+              <button
+                onClick={onToggleOnline}
+                title={isOnline ? 'Simular modo sin conexión' : 'Simular conexión recuperada'}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-sm ${
+                  isOnline
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-amber-50 text-amber-900 border-amber-300'
+                }`}
+              >
+                {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+                {isOnline ? 'Online' : 'Offline'}
+              </button>
+              <div className="flex bg-slate-100/90 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+                <button
+                  onClick={() => onCambiarRol('AGENTE')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${
+                    rol === 'AGENTE' ? 'bg-white text-vinotinto-900 font-extrabold shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Agente Móvil</span>
+                </button>
+                <button
+                  onClick={() => onCambiarRol('ADMINISTRADOR')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${
+                    rol === 'ADMINISTRADOR'
+                      ? 'bg-white text-vinotinto-900 font-extrabold shadow-sm'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Oficina Central</span>
+                  {colaPendienteCount > 0 && <span className="w-2 h-2 rounded-full bg-blue-600 ml-0.5" />}
+                </button>
+              </div>
+            </>
+          )}
+          {!isDemoMode && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-600">{usuarioActual}</span>
+              <span className="text-xs font-bold text-vinotinto-900 bg-vinotinto-50 px-2.5 py-1.5 rounded-lg">
+                {rol === 'ADMINISTRADOR' ? 'Oficina' : 'Agente'}
+              </span>
+              {onCerrarSesion && (
+                <button
+                  onClick={onCerrarSesion}
+                  className="text-xs font-semibold text-slate-600 hover:text-red-700 px-2 py-1.5"
+                >
+                  Salir
+                </button>
               )}
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

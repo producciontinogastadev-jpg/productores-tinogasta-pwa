@@ -13,6 +13,10 @@ export const isSheetsConfigured = Boolean(
   SHEETS_WEBHOOK_URL && SHEETS_WEBHOOK_URL.startsWith('https://script.google.com')
 );
 
+export const isSheetsLiveEnabled = isSheetsConfigured && (
+  !import.meta.env.DEV || import.meta.env.VITE_ENABLE_LIVE_SHEETS_IN_DEV === 'true'
+);
+
 export interface ResultadoSheets {
   success: boolean;
   fila?: number;
@@ -36,15 +40,14 @@ export interface ResultadoBusquedaSheets {
  * que Google Apps Script rechaza, y 'redirect: follow' para seguir el redirect 302 que devuelve Google.
  */
 export async function enviarRegistroASheets(registro: RegistroProductorVid): Promise<ResultadoSheets> {
-  if (!isSheetsConfigured) {
+  if (!isSheetsLiveEnabled) {
     if (import.meta.env.DEV) {
       console.warn(
-        '⚠️ Webhook de Google Sheets no configurado en .env.local (VITE_SHEETS_WEBHOOK_URL). Se simula confirmación local.'
+        '⚠️ La escritura en Google Sheets está simulada en desarrollo para evitar modificar la planilla real.'
       );
       return {
         success: true,
-        fila: 10000 + Math.floor(Math.random() * 500),
-        mensaje: 'Modo simulación: Webhook de Google Sheets pendiente de configurar en .env.local',
+        mensaje: 'Modo simulación de desarrollo: no se modificó Google Sheets.',
       };
     }
 
@@ -104,11 +107,13 @@ export async function buscarProductoresEnSheets(
     return { success: true, productores: [], total: 0 };
   }
 
-  if (!isSheetsConfigured) {
+  if (!isSheetsLiveEnabled) {
     return {
       success: false,
       productores: [],
-      error: 'Webhook de Google Sheets no configurado en este entorno.',
+      error: import.meta.env.DEV
+        ? 'La consulta de Google Sheets está deshabilitada en desarrollo.'
+        : 'Webhook de Google Sheets no configurado en este entorno.',
     };
   }
 

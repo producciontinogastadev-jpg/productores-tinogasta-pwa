@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { RegistroProductorVid, EstadoRegistro } from '../types';
+import { ProductorPadron, RegistroProductorVid, EstadoRegistro } from '../types';
 import { SyncStatusBadge } from './SyncStatusBadge';
-import { buscarProductoresEnSheets } from '../services/sheets';
 import { DISTRITOS_TINOGASTA, VARIEDADES_VID } from '../data/mockData';
 import {
   Search,
@@ -18,25 +17,34 @@ import {
   RefreshCw,
   UserPlus,
   Info,
-  Loader2,
 } from 'lucide-react';
 
 interface Props {
   registros: RegistroProductorVid[];
+  padronProductores: ProductorPadron[];
   onConfirmarRegistro: (id: string) => void;
   onBajaLogica: (id: string) => void;
   onRestaurar: (id: string) => void;
   onActualizarRegistro: (registroActualizado: RegistroProductorVid) => void;
   usuarioAdmin: string;
+  esDemoPadron: boolean;
+  esSheetsSimulado: boolean;
+  puedeCargarPadronDemo: boolean;
+  onCargarPadronDemo: () => Promise<void>;
 }
 
 export const AdminReview: React.FC<Props> = ({
   registros,
+  padronProductores,
   onConfirmarRegistro,
   onBajaLogica,
   onRestaurar,
   onActualizarRegistro,
   usuarioAdmin,
+  esDemoPadron,
+  esSheetsSimulado,
+  puedeCargarPadronDemo,
+  onCargarPadronDemo,
 }) => {
   const [filtroEstado, setFiltroEstado] = useState<EstadoRegistro | 'TODOS'>('TODOS');
   const [busqueda, setBusqueda] = useState('');
@@ -44,13 +52,11 @@ export const AdminReview: React.FC<Props> = ({
   const [modoEdicion, setModoEdicion] = useState(false);
   const [registroEditando, setRegistroEditando] = useState<RegistroProductorVid | null>(null);
 
-  // Consulta directa del padrón de Google Sheets
+  // La búsqueda usa la copia local recibida desde Firestore, también disponible offline.
   const [busquedaSheets, setBusquedaSheets] = useState('');
-  const [resultadosSheets, setResultadosSheets] = useState<RegistroProductorVid[]>([]);
-  const [buscandoSheets, setBuscandoSheets] = useState(false);
-  const [busquedaSheetsEjecutada, setBusquedaSheetsEjecutada] = useState(false);
   const [errorBusquedaSheets, setErrorBusquedaSheets] = useState<string | null>(null);
   const [productorSheets, setProductorSheets] = useState<RegistroProductorVid | null>(null);
+  const [cargandoPadronDemo, setCargandoPadronDemo] = useState(false);
 
   // Counters
   const pendientesCount = registros.filter((r) => r.estado === 'PENDIENTE').length;
@@ -136,27 +142,25 @@ export const AdminReview: React.FC<Props> = ({
     setModoEdicion(false);
   };
 
-  const handleBuscarEnPadron = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const resultadosSheets = busquedaSheets.trim().length >= 2
+    ? padronProductores.filter((productor) => {
+        const consulta = busquedaSheets.trim().toLocaleLowerCase();
+        return productor.apellidoNombre.toLocaleLowerCase().includes(consulta)
+          || productor.dni.toLocaleLowerCase().includes(consulta)
+          || productor.nroRegistro.toLocaleLowerCase().includes(consulta)
+          || productor.distrito.toLocaleLowerCase().includes(consulta);
+      })
+    : [];
 
-    const texto = busquedaSheets.trim();
-    if (texto.length < 2) {
-      setErrorBusquedaSheets('Ingresá al menos 2 caracteres para buscar.');
-      setResultadosSheets([]);
-      return;
-    }
-
-    setBuscandoSheets(true);
+  const handleCargarPadronDemo = async () => {
+    setCargandoPadronDemo(true);
     setErrorBusquedaSheets(null);
-    const resultado = await buscarProductoresEnSheets(texto, 25);
-    setBuscandoSheets(false);
-    setBusquedaSheetsEjecutada(true);
-
-    if (resultado.success) {
-      setResultadosSheets(resultado.productores);
-    } else {
-      setResultadosSheets([]);
-      setErrorBusquedaSheets(resultado.error || 'No se pudo consultar el padrón.');
+    try {
+      await onCargarPadronDemo();
+    } catch (error) {
+      setErrorBusquedaSheets(error instanceof Error ? error.message : 'No se pudo cargar el padrón ficticio.');
+    } finally {
+      setCargandoPadronDemo(false);
     }
   };
 
@@ -196,7 +200,9 @@ export const AdminReview: React.FC<Props> = ({
             </div>
             <div>
               <div className="text-2xl font-black text-slate-900 tracking-tight">{confirmadosCount}</div>
-              <div className="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">En Google Sheets</div>
+              <div className="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">
+                {esSheetsSimulado ? 'Confirmados (demo)' : 'En Google Sheets'}
+              </div>
             </div>
           </div>
         </div>
@@ -228,20 +234,30 @@ export const AdminReview: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Consulta directa del padrón de Google Sheets */}
+      {/* Consulta local del padrón descargado desde Firestore */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm mb-4 p-4">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4 text-vinotinto-700" />
-              Consultar padrón de la planilla
+              {esDemoPadron ? 'Consultar padrón ficticio offline' : 'Consultar padrón offline'}
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Buscá cualquier productor aunque no tenga un registro en la PWA. La consulta se hace en vivo contra Google Sheets.
+              Búsqueda local de la copia descargada; no consulta Sheets en cada búsqueda.
             </p>
+            {puedeCargarPadronDemo && (
+              <button
+                type="button"
+                onClick={handleCargarPadronDemo}
+                disabled={cargandoPadronDemo}
+                className="mt-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-60"
+              >
+                {cargandoPadronDemo ? 'Cargando datos ficticios...' : 'Cargar padrón ficticio de demostración'}
+              </button>
+            )}
           </div>
 
-          <form onSubmit={handleBuscarEnPadron} className="flex items-center gap-2 flex-1 min-w-[260px] max-w-md justify-end">
+          <div className="flex items-center gap-2 flex-1 min-w-[260px] max-w-md justify-end">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -252,15 +268,7 @@ export const AdminReview: React.FC<Props> = ({
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-vinotinto-600 bg-white"
               />
             </div>
-            <button
-              type="submit"
-              disabled={buscandoSheets}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-vinotinto-800 hover:bg-vinotinto-900 disabled:opacity-60 text-white transition-colors"
-            >
-              {buscandoSheets ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-              <span>{buscandoSheets ? 'Buscando...' : 'Buscar'}</span>
-            </button>
-          </form>
+          </div>
         </div>
 
         {errorBusquedaSheets && (
@@ -270,8 +278,8 @@ export const AdminReview: React.FC<Props> = ({
           </p>
         )}
 
-        {!buscandoSheets && busquedaSheetsEjecutada && resultadosSheets.length === 0 && !errorBusquedaSheets && (
-          <p className="mt-3 text-[11px] text-slate-500">No se encontraron coincidencias en el padrón.</p>
+        {busquedaSheets.trim().length >= 2 && resultadosSheets.length === 0 && !errorBusquedaSheets && (
+          <p className="mt-3 text-[11px] text-slate-500">No se encontraron coincidencias en el padrón local.</p>
         )}
 
         {resultadosSheets.length > 0 && (
@@ -325,7 +333,9 @@ export const AdminReview: React.FC<Props> = ({
                 <option value="TODOS">Todos los estados</option>
                 <option value="PENDIENTE">Pendientes de revisión</option>
                 <option value="LOCAL">Guardados localmente</option>
-                <option value="CONFIRMADO">Confirmados en Sheets</option>
+                <option value="CONFIRMADO">
+                  {esSheetsSimulado ? 'Confirmados (demo)' : 'Confirmados en Sheets'}
+                </option>
                 <option value="INACTIVO">Bajas lógicas</option>
               </select>
             </div>
@@ -398,6 +408,7 @@ export const AdminReview: React.FC<Props> = ({
                         estado={reg.estado}
                         enviadoSheets={reg.enviadoSheets}
                         filaSheets={reg.filaSheets}
+                        esSheetsSimulado={esSheetsSimulado}
                       />
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -413,7 +424,11 @@ export const AdminReview: React.FC<Props> = ({
                         {reg.estado === 'PENDIENTE' && (
                           <button
                             onClick={() => onConfirmarRegistro(reg.id)}
-                            title="Confirmar y acomodar en Google Sheets"
+                            title={
+                              esSheetsSimulado
+                                ? 'Simular aprobación sin escribir en Google Sheets'
+                                : 'Confirmar y acomodar en Google Sheets'
+                            }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors"
                           >
                             <CheckCheck className="w-3.5 h-3.5" />
@@ -504,9 +519,11 @@ export const AdminReview: React.FC<Props> = ({
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2">
                 <Info className="w-4 h-4 text-indigo-600 mt-0.5 flex-shrink-0" />
                 <div>
-                  <span className="font-bold">Regla de actualización parcial:</span> Al confirmar, se
-                  actualizará la fila de este productor en Google Sheets. Las celdas que se hayan
-                  dejado en blanco <strong>conservan su valor anterior</strong> sin ser borradas.
+                  <span className="font-bold">Regla de actualización parcial:</span>{' '}
+                  {esSheetsSimulado
+                    ? 'La aprobación de demostración no modifica Google Sheets. En una integración activa, las celdas en blanco '
+                    : 'Al confirmar, se actualizará la fila de este productor en Google Sheets. Las celdas que se hayan dejado en blanco '}
+                  <strong>conservan su valor anterior</strong> sin ser borradas.
                 </div>
               </div>
             )}
@@ -929,12 +946,18 @@ export const AdminReview: React.FC<Props> = ({
                       <CheckCircle className="w-4 h-4" />
                       <span>
                         {registroSeleccionado.tipoTramite === 'ACTUALIZACION'
-                          ? 'Confirmar Actualización y Sincronizar Fila en Sheets'
+                          ? esSheetsSimulado
+                            ? 'Simular aprobación de actualización'
+                            : 'Confirmar Actualización y Sincronizar Fila en Sheets'
+                          : esSheetsSimulado
+                          ? 'Simular aprobación de alta'
                           : 'Confirmar Alta y Agregar Fila en Sheets'}
                       </span>
                     </button>
                     <p className="text-center text-[11px] text-slate-500 mt-1.5">
-                      Impacta directamente en la hoja `REGISTRO` y actualiza la pestaña `PROD.AGRICOLA`.
+                      {esSheetsSimulado
+                        ? 'La aprobación es de demostración: no se escribirá en Google Sheets.'
+                        : 'Impacta directamente en la hoja `REGISTRO` y actualiza la pestaña `PROD.AGRICOLA`.'}
                     </p>
                   </div>
                 )}
@@ -955,7 +978,7 @@ export const AdminReview: React.FC<Props> = ({
                   Ficha del padrón
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Registro existente en Google Sheets
+                  {esDemoPadron ? 'Registro ficticio de demostración' : 'Registro existente en Google Sheets'}
                   {productorSheets.filaSheets ? ` · Fila #${productorSheets.filaSheets}` : ''}
                 </p>
               </div>

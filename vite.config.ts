@@ -13,6 +13,7 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom'],
           firebase: ['firebase/app', 'firebase/firestore'],
+          'firebase-auth': ['firebase/auth'],
         },
       },
     },

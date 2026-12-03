@@ -72,7 +72,7 @@ Campos relevados directamente de las columnas A a AV de la hoja maestra `REGISTR
 
 - Cómo reconocer un posible duplicado:
 - Cómo corregir un registro ya sincronizado:
-- Qué sucede cuando el revisor rechaza un registro:
+- Qué sucede cuando el revisor no acepta un registro: permanece pendiente de revisión; no se agrega estado/acción de rechazo ni se envía a Sheets.
 - Qué ocurre si una misma persona modifica un registro en dos dispositivos:
 - Cuánto tiempo puede permanecer un registro solo en el dispositivo:
 - Mensaje/acción esperada ante errores de sincronización:
@@ -129,3 +129,46 @@ Escribir condiciones verificables antes de considerar terminado el piloto. Como 
 - [x] Decisión de integración con Google Sheets (Google Apps Script Webhook / Sheets API gratuito)
 - [x] Criterios de aceptación del MVP redactados en `PRUEBAS_ACEPTACION.md` (pendientes de ejecución)
 - [EN_PROCESO] Política de duplicados y correcciones (DNI + año/fecha para identificación de registros)
+
+## Actualización — 2026-12-03
+
+### Decisiones tomadas
+
+- Autenticación del piloto: Firebase Authentication Email/Password; no se ofrece registro desde la PWA.
+- Roles: `AGENTE` y `ADMINISTRADOR`, definidos por `usuarios/{uid}` en Firestore. El perfil debe estar activo para acceder.
+- Alta/cambio de perfiles: manual por una persona autorizada en Firebase Console; el cliente no puede otorgarse ni cambiarse roles.
+- La aplicación versionada incorpora login y reglas por rol; los perfiles temporales de prueba ya están provisionados y verificados. Falta probar login desde la PWA, publicar/probar las reglas y verificar el flujo en vivo.
+- La continuación y entrega de Seminario queda pospuesta por decisión del usuario; la fecha inmediata es la puesta en marcha de Pasantía del 2026-12-04.
+
+### Pendiente crítico antes de importar el padrón
+
+- La fuente oficial ya está acordada: Google Sheets. Firestore será la copia consultable del padrón aprobado y mantendrá por separado la cola de solicitudes.
+- El agente debe usar una copia local completa del padrón activo para buscar y preparar actualizaciones sin conexión. Se eligió reconciliar en Oficina cuando la copia del agente esté desactualizada.
+- Las ediciones manuales en Sheets continuarán y deben reflejarse también en Firestore; falta definir e implementar el mecanismo/frecuencia de reconciliación.
+- Falta validar la clave estable para el productor y el enlace con la fila; no asumir que DNI, nombre o número de fila sirven como identificador único.
+- Definir importación inicial idempotente, tratamiento de duplicados y recuperación de errores parciales. La colección actual `registros_productores` contiene objetos de flujo y no debe recibir el padrón maestro.
+- Confirmar el rango real de columnas: algunos documentos indican A:AV mientras el modelo contempla datos hasta AX.
+- Proteger el Webhook de Apps Script en servidor. La identidad Firebase de la PWA no protege una URL pública invocada directamente.
+
+### Decisión adicional — 2026-12-03: demostración con datos ficticios
+
+- No cargar la copia real desprotegida ni datos personales de productores a Firebase desde este entorno.
+- Para mostrar el flujo, usar registros inequívocamente ficticios en la colección separada `demo_padron_productores`, disponible solo en desarrollo, y en una instancia Firebase de desarrollo autorizada.
+- La aplicación debe funcionar con esa copia local sin buscar en Sheets en cada consulta. La demo no escribe en la planilla por defecto; una prueba puntual solo puede habilitarse con autorización explícita y datos ficticios.
+- La configuración local revisada no tiene variables Firebase; falta configurar un proyecto de desarrollo antes de probar escucha en tiempo real.
+
+Consultar `PLAN_PUESTA_EN_MARCHA_2026-12-04.md` antes de modificar la planilla definitiva o cargar datos reales en Firestore.
+
+## Actualización de alcance — 2026-12-03
+
+- La entrega inmediata es una demostración con registros ficticios; la migración del padrón queda fuera de alcance.
+- Se autorizó una única escritura ficticia al Webhook actual. La PWA informó la fila 3710, pero la lectura posterior por `action=buscar` devolvió la respuesta de estado general. Verificar despliegue y fila antes de repetir escrituras o declarar PA-04 aprobado.
+- No aceptación significa mantener la solicitud pendiente; no implementar rechazo.
+
+## Actualización posterior — perfiles de prueba (2026-12-03)
+
+- Se crearon y verificaron los perfiles temporales `AGENTE` y `ADMINISTRADOR` en Firestore, ambos con `activo: true`.
+- `.env.local` solo tiene definida `VITE_SHEETS_WEBHOOK_URL`; falta configurar Firebase en la PWA sin copiar valores a la documentación.
+- Se decidió limitar la lectura de `registros_productores`: el agente solo accede a documentos con su propio `creadoPorUid`; el administrador puede consultar toda la cola. La consulta del cliente y las reglas locales ya reflejan esta decisión.
+- No se publicaron reglas ni se probó el inicio de sesión desde la PWA. La autenticación remota no se considera validada hasta ejecutar esas pruebas.
+- No se modificaron datos de productores ni de Google Sheets.

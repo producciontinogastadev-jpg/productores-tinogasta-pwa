@@ -1,15 +1,23 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { getAuth, Auth } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   collection,
   doc,
+  query,
   setDoc,
   updateDoc,
+  where,
   onSnapshot,
+  writeBatch,
   Firestore,
   Unsubscribe,
 } from 'firebase/firestore';
-import { RegistroProductorVid, EstadoRegistro } from '../types';
+import { MOCK_PADRON } from '../data/mockData';
+import { ProductorPadron, RegistroProductorVid, EstadoRegistro, RolUsuario } from '../types';
 
 // Configuración leída de variables de entorno seguras (Vite)
 const firebaseConfig = {
@@ -23,16 +31,30 @@ const firebaseConfig = {
 
 // Verifica si la configuración real de Firebase fue provista
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && firebaseConfig.projectId
+  firebaseConfig.apiKey &&
+  firebaseConfig.authDomain &&
+  firebaseConfig.projectId &&
+  firebaseConfig.appId
 );
 
-let app: FirebaseApp | null = null;
-let db: Firestore | null = null;
+export let app: FirebaseApp | null = null;
+export let db: Firestore | null = null;
+export let auth: Auth | null = null;
 
 if (isFirebaseConfigured) {
   try {
     app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    db = getFirestore(app);
+    auth = getAuth(app);
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      });
+    } catch (cacheError) {
+      console.warn('No se pudo habilitar la caché persistente de Firestore; se usará caché en memoria.', cacheError);
+      db = getFirestore(app);
+    }
     console.log('✓ Firebase inicializado correctamente para el proyecto:', firebaseConfig.projectId);
   } catch (err) {
     console.error('Error al inicializar Firebase:', err);
@@ -44,12 +66,13 @@ if (isFirebaseConfigured) {
 }
 
 const COLECCION_REGISTROS = 'registros_productores';
+const COLECCION_PADRON = import.meta.env.DEV ? 'demo_padron_productores' : 'padron_productores';
 
 /**
  * Guarda o actualiza un registro en Cloud Firestore.
  */
 export async function fsGuardarRegistro(registro: RegistroProductorVid): Promise<void> {
-  if (!db) return;
+  if (!db) throw new Error('Cloud Firestore no está configurado.');
   const docRef = doc(db, COLECCION_REGISTROS, registro.id);
   await setDoc(docRef, registro, { merge: true });
 }
@@ -58,14 +81,19 @@ export async function fsGuardarRegistro(registro: RegistroProductorVid): Promise
  * Escucha cambios en tiempo real en la colección de Firestore.
  */
 export function fsEscucharRegistros(
+  uid: string,
+  rol: RolUsuario,
   onUpdate: (registros: RegistroProductorVid[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null {
   if (!db) return null;
 
   const colRef = collection(db, COLECCION_REGISTROS);
+  const registrosQuery = rol === 'ADMINISTRADOR'
+    ? colRef
+    : query(colRef, where('creadoPorUid', '==', uid));
   return onSnapshot(
-    colRef,
+    registrosQuery,
     (snapshot) => {
       const lista: RegistroProductorVid[] = [];
       snapshot.forEach((d) => {
@@ -78,6 +106,46 @@ export function fsEscucharRegistros(
       if (onError) onError(err);
     }
   );
+}
+
+export function fsEscucharPadron(
+  onUpdate: (productores: ProductorPadron[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe | null {
+  if (!db) return null;
+
+  return onSnapshot(
+    collection(db, COLECCION_PADRON),
+    (snapshot) => {
+      onUpdate(snapshot.docs.map((productorDoc) => ({
+        ...productorDoc.data(),
+        id: productorDoc.id,
+      } as ProductorPadron)));
+    },
+    (err) => {
+      console.error('Error al escuchar el padrón de Firestore:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function fsGuardarProductorPadron(productor: ProductorPadron): Promise<void> {
+  if (!db) throw new Error('Cloud Firestore no está configurado.');
+  await setDoc(doc(db, COLECCION_PADRON, productor.id), productor, { merge: true });
+}
+
+export async function fsCargarPadronDemo(): Promise<void> {
+  if (!import.meta.env.DEV) {
+    throw new Error('La carga de datos ficticios solo está habilitada en desarrollo.');
+  }
+  const firestore = db;
+  if (!firestore) throw new Error('Cloud Firestore no está configurado.');
+
+  const batch = writeBatch(firestore);
+  MOCK_PADRON.forEach((productor) => {
+    batch.set(doc(firestore, 'demo_padron_productores', productor.id), productor, { merge: true });
+  });
+  await batch.commit();
 }
 
 /**

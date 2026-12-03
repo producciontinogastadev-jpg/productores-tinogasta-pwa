@@ -4,6 +4,8 @@ Fecha de revisión: 2026-11-25
 Propósito: dejar registrado todo lo detectado en la revisión previa a la entrega de la Pasantía, para retomarlo cuando haya más tokens/tiempo.
 No contiene credenciales ni datos personales.
 
+> Las secciones 1-9 reflejan la revisión histórica del 2026-11-25. Para el alcance y estado vigentes, consultar las actualizaciones de las secciones 10 y 11; estas prevalecen cuando haya diferencias.
+
 ---
 
 ## 0. Contexto de la entrega
@@ -185,3 +187,63 @@ No contiene credenciales ni datos personales.
 5. Implementar búsqueda/lectura del padrón real desde Apps Script.
 6. Limpiar datos mock/ficticios y actualizar documentación (PENDIENTES, bitácora, avances).
 7. Ejecutar las pruebas de aceptación aplicables y registrar resultados.
+
+---
+
+## 10. Actualización de alcance y estado — 2026-12-03
+
+El usuario informó que la entrega de Pasantía es el **4 de diciembre de 2026**. El viernes 4 prevé acceder en el lugar a la planilla definitiva y dejar el sistema conectado. Las etapas y entregables de Seminario no se terminarán en esta fecha; quedan pospuestos para continuar más adelante. Esta decisión no equivale a declarar cerradas esas etapas.
+
+### Hecho en esta sesión
+
+- Implementados Firebase Authentication Email/Password, perfiles `AGENTE` / `ADMINISTRADOR`, persistencia local de sesión/caché Firestore y vistas de producción protegidas por el perfil.
+- Añadidas reglas de Firestore por perfil activo. El agente puede crear solicitudes propias pendientes; el administrador puede gestionarlas; no se permite el borrado físico.
+- Las cargas registran el UID autenticado. Si la escritura a Firestore falla, la PWA conserva el registro local y no afirma que fue sincronizado.
+- Build local validado con `npm.cmd run build` (TypeScript + Vite, 1607 módulos; chunk de Auth separado y sin advertencia de tamaño).
+- Actualizados el plan de autenticación, las pruebas de aceptación, el contexto/roadmap, pendientes y bitácora. Creado `05_plan_piloto/PLAN_PUESTA_EN_MARCHA_2026-12-04.md`.
+
+### Pendiente antes de tratarlo como autenticación operativa
+
+- Habilitar Email/Password, crear cuentas y perfiles reales en Firebase Console; publicar y probar las reglas con perfiles de prueba.
+- El código fuente versionado está en la raíz Git; sigue existiendo una copia diferente y no trackeada bajo `Propuestas/Propuesta 1 - Alta y Actualizacion Controlada/`. No desplegar esa copia sin compararla.
+- El Webhook de Apps Script actual es público. Auth y las reglas de Firestore no impiden invocarlo directamente; hay que protegerlo en servidor antes de usarlo con datos reales.
+- No se ha migrado la planilla definitiva a Firestore. Antes de importar, acordar fuente oficial, colección, identidad estable y reconciliación; la colección actual mezcla registros del padrón con solicitudes pendientes.
+- El mapeo documentado menciona A:AV mientras existen campos que llegan hasta AX. Confirmar el rango real en la planilla definitiva.
+- No hay prueba en Firebase/Sheets/Netlify de esta sesión; solo se comprobó compilación. No hay commit nuevo: último commit previo `367e47a` (2026-11-29).
+
+### Decisión de continuidad
+
+El objetivo del viernes es configurar la planilla y validar los servicios, no cerrar Seminario. Si la autorización del Webhook o la migración segura no se pueden completar y verificar ese día, mantener el sistema como demo y no declararlo listo para operar con datos personales.
+
+### Actualización 2026-12-03: padrón offline y demostración
+
+- Sheets se mantiene como fuente oficial. Firestore será una copia consultable del padrón aprobado y conservará aparte las solicitudes pendientes.
+- El agente debe buscar en una copia completa precargada localmente, para encontrar productores sin conexión y sin consultar Sheets en cada búsqueda.
+- El usuario confirmó que también continuarán las ediciones directas en Sheets; queda pendiente definir y probar cómo se reconcilian hacia Firestore y cómo se resuelven cambios concurrentes.
+- Se implementó una demo con datos inequívocamente ficticios, una colección Firestore separada de desarrollo, persistencia local y búsqueda sin conexión. La escritura a Sheets está simulada por defecto en desarrollo para no modificar la planilla real.
+- No se importó la copia real desprotegida. La configuración actual no contiene variables Firebase, así que no se pudo validar sincronización remota ni tiempo real.
+- Para mostrar el proyecto el viernes, presentarlo como **demo**, no como herramienta operativa. La migración real requiere autorización, planilla validada, clave estable, protección del Webhook y sincronización/reconciliación probadas.
+
+## 11. Actualización de alcance y prueba controlada — 2026-12-03
+
+El usuario decidió que la entrega inmediata será una demostración ficticia; no se migrará el padrón ni se completarán ahora las etapas de Seminario. Si Oficina no acepta una solicitud, permanece pendiente y no se envía a Sheets.
+Esta decisión reemplaza para la entrega inmediata las menciones anteriores a cambiar la planilla o migrar el padrón; esos pasos quedan fuera de alcance.
+
+- La escritura real en desarrollo se habilitó temporalmente solo para un alta ficticia autorizada; la PWA informó éxito y fila 3710. No se repitió el POST.
+- La verificación posterior con `action=buscar` devolvió el objeto general de estado del Webhook (sin `success` ni resultados), incompatible con la respuesta de búsqueda esperada. La versión desplegada o la ruta configurada requiere revisión; no se confirmó independientemente el contenido de la fila.
+- La variable temporal no se guardó en `.env.local`; el servidor de desarrollo se detuvo tras la prueba. Mantener la escritura real deshabilitada por defecto.
+- **Veredicto:** listo para presentar el recorrido local ficticio ya validado, con límites explícitos; **no listo** para entregar como sistema operativo, autenticación remota configurada o escritura a Sheets verificada. Firebase Console, los perfiles, reglas publicadas, Webhook y prueba independiente de la fila siguen pendientes.
+- Próximo paso seguro: comprobar la implementación activa y ubicar la fila ficticia antes de cualquier reintento o limpieza. No usar datos personales.
+
+## 12. Actualización posterior — perfiles temporales verificados (2026-12-03)
+
+- Se crearon y verificaron los perfiles temporales `AGENTE` y `ADMINISTRADOR` en Firestore, ambos activos.
+- La revisión de nombres en `.env.local` encontró solo `VITE_SHEETS_WEBHOOK_URL`; no hay configuración `VITE_FIREBASE_*` para iniciar la prueba desde la PWA.
+- La creación de perfiles ya no es un pendiente. No se guardaron credenciales, UID ni datos de productores en esta documentación.
+- Siguen pendientes la configuración de la app, el login desde la PWA, la publicación/prueba de reglas, la sincronización remota y la verificación independiente de la escritura ficticia en Sheets.
+- **Veredicto actualizado:** los perfiles de prueba están provisionados, pero la autenticación y el flujo remoto aún no están validados. La demostración local ficticia sigue siendo el único recorrido verificado.
+
+### Actualización posterior — lectura de solicitudes por rol
+
+- Se restringieron las reglas locales para que un agente solo pueda leer solicitudes con su propio UID; la oficina conserva la lectura completa. La consulta del cliente ahora filtra por UID para cumplir las reglas.
+- El build pasó, pero las reglas no se publicaron y esta autorización no se probó contra Firebase. Configurar Firebase en la app sigue siendo un requisito previo para la prueba en vivo.

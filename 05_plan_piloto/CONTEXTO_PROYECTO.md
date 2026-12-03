@@ -12,12 +12,13 @@ No es necesario modelar para qué se utiliza posteriormente la información. El 
 
 ## Flujo esperado
 
-1. El agente abre la PWA desde su celular e inicia sesión cuando tiene conexión.
-2. La sesión se mantiene iniciada durante el uso normal. El agente solo ve los formularios del rubro piloto y carga/envía los datos recolectados; no gestiona registros.
-3. Si no hay internet, el registro queda guardado en el dispositivo para sincronizarse más tarde.
-4. Cuando vuelve la conexión, el registro se sincroniza con Firebase.
-5. La persona de la oficina abre los registros desde una computadora, los revisa y puede corregirlos, actualizarlos o eliminarlos.
-6. Cuando confirma un registro revisado, este se acomoda en la ubicación correspondiente de la planilla de destino.
+1. El agente abre la PWA desde su celular e inicia sesión con una cuenta Firebase Authentication cuando tiene conexión.
+2. Antes de salir al campo, el dispositivo recibe una copia local del padrón activo aprobado. La búsqueda de productores usa esa copia; no consulta Sheets en cada búsqueda.
+3. La sesión se mantiene iniciada durante el uso normal. El agente busca el productor en el padrón local y carga una solicitud de alta o actualización; no modifica directamente el padrón oficial.
+4. Sin internet, la solicitud queda guardada en el dispositivo. Al recuperar conexión, se sincroniza con la cola de revisión de Firestore.
+5. La persona de la oficina revisa la solicitud. Si la copia usada por el agente puede estar desactualizada, compara con el registro oficial y reconcilia antes de aceptar.
+6. Al aceptar, la PWA actualiza Sheets, que sigue siendo el registro oficial. Solo tras confirmar la escritura se actualiza la copia maestra de Firestore.
+7. Las modificaciones manuales que continúen realizándose en Sheets también deben reconciliarse hacia Firestore para que futuras descargas al campo estén actualizadas.
 
 ## Decisiones tomadas
 
@@ -26,7 +27,12 @@ No es necesario modelar para qué se utiliza posteriormente la información. El 
 - El agente solo carga/envía datos. La revisión, aceptación, administración, edición, eliminación lógica y restauración corresponden al administrador autorizado.
 - La sesión del agente permanece iniciada durante el uso normal para que pueda acceder a los formularios sin volver a iniciar sesión cada vez.
 - Debe permitirse la carga sin conexión y sincronizar al recuperar internet.
-- Firebase será el espacio intermedio para los registros recibidos y aún no confirmados.
+- Google Sheets sigue siendo la fuente oficial del padrón. Firestore mantiene una copia consultable de productores aprobados y una cola separada de solicitudes pendientes.
+- Cada dispositivo autorizado debe descargar y guardar el padrón activo completo antes del trabajo offline; la caché automática de Firestore por sí sola no garantiza que todos los productores estén disponibles en el dispositivo.
+- La búsqueda del productor se realiza en la copia local, sin una petición a Sheets por cada consulta.
+- Una actualización offline es una solicitud pendiente; no reemplaza el registro oficial hasta la revisión del administrador y la escritura aceptada en Sheets.
+- Si Sheets cambia mientras el dispositivo conserva una copia anterior, Oficina debe comparar/reconciliar antes de aceptar y no sobrescribir silenciosamente.
+- Las ediciones manuales en Sheets continuarán; el mecanismo y la frecuencia para reflejarlas en Firestore siguen pendientes de definición.
 - La persona de oficina podrá revisar, corregir, actualizar y eliminar registros antes de confirmarlos.
 - Un dato que el agente no tenga puede quedar en blanco. La falta de datos no debe bloquear el registro ni interrumpir la carga.
 - La ausencia de un campo no debe afectar a los otros datos cargados. Al actualizar, un campo vacío conserva el valor existente; borrar un dato requiere una acción explícita.
@@ -34,6 +40,9 @@ No es necesario modelar para qué se utiliza posteriormente la información. El 
 - Eliminar un registro significa hacer una **baja lógica**: marcarlo como eliminado/inactivo en la PWA y en la planilla, conservando la fila y el historial en lugar de borrar físicamente los datos.
 - El usuario que maneja la computadora será el único usuario con permisos administrativos completos para consultar/restaurar registros inactivos y gestionar registros.
 - Las opciones disponibles en la interfaz dependerán del usuario autenticado y sus permisos.
+- La autenticación del piloto usa Email/Password; no hay auto-registro en la PWA. El perfil `usuarios/{uid}` define rol y estado activo, y las reglas de Firestore deben aplicar esos permisos en el servidor.
+- Los perfiles se provisionan manualmente por una persona administradora en Firebase Console. No guardar credenciales ni contraseñas en el repositorio o bitácora.
+- Firestore usa caché local persistente para sostener sesión/perfil y datos consultados offline. La caché puede incluir información del padrón en el dispositivo; proteger los equipos y no usar dispositivos compartidos sin controles adecuados.
 - Para el MVP, el historial mínimo registra quién realizó el cambio, cuándo, la acción y los campos afectados; no se guardan copias de valores anteriores/nuevos.
 - Se prioriza usar servicios y planes gratuitos. No se puede garantizar costo cero bajo cualquier uso ni ausencia absoluta de errores; se revisarán límites gratuitos y se diseñarán controles y pruebas para reducir y detectar errores.
 - Se usará una cuenta de correo dedicada al proyecto. No guardar contraseñas, códigos de recuperación ni secretos en el repositorio o la bitácora.
@@ -48,8 +57,55 @@ No es necesario modelar para qué se utiliza posteriormente la información. El 
 - Cómo se implementarán técnicamente los permisos, manteniendo al agente limitado a cargar/enviar y reservando revisión/aceptación y gestión al administrador; los roles funcionales ya están acordados.
 - Mejoras posteriores a la pasantía, como guardar valores anteriores/nuevos en el historial o implementar una auditoría más detallada.
 - Cómo identificar registros y duplicados, tratar correcciones, conflictos y reintentos.
+- La clave estable de cada productor para vincular Sheets, Firestore y las solicitudes; validar contra la planilla definitiva.
+- El mecanismo y la frecuencia para reconciliar en Firestore las modificaciones hechas directamente en Sheets, y cómo marcar la antigüedad de cada copia local.
 - Archivo/hoja de destino, columnas y mecanismo seguro para escribir en la planilla.
 - Cómo se comporta el inicio de sesión si una persona abre la aplicación sin conexión. Como mínimo, comprobar una primera apertura y autenticación con internet antes del trabajo de campo.
+- Cómo se coordina la réplica del padrón entre Sheets y Firestore: fuente oficial, colección/clave estable, importación inicial y tratamiento de reintentos o fallos parciales. La igualdad instantánea no puede garantizarse entre dos servicios independientes; definir consistencia y reconciliación antes de migrar datos reales.
+- Cómo se protege en el servidor el Webhook público de Apps Script para búsquedas y escrituras. La autenticación en la PWA y las reglas de Firestore no autorizan automáticamente llamadas directas al Webhook.
+
+## Actualización de avance — 2026-12-03
+
+- Implementados en la app versionada login, persistencia local de sesión, perfiles activos y vistas por rol; `creadoPorUid` identifica al agente en solicitudes.
+- Las reglas por rol están escritas en el repositorio, pero todavía deben publicarse y probarse en Firebase Console.
+- No se provisionaron cuentas operativas ni perfiles para usuarios del proyecto, y no se migró el padrón a Firestore.
+- La demo del padrón usa datos ficticios en IndexedDB y, si se configura Firebase durante desarrollo, una colección separada `demo_padron_productores`. No se importó ni se conectó el padrón real.
+- Sin Firebase configurado, la demo permite recorrer localmente el ciclo offline → cola de revisión → aprobación ficticia y actualización del padrón local. La interfaz indica que no hubo conexión con Firebase ni escritura en Sheets; esta prueba no sustituye la validación remota.
+- La configuración local verificada no contiene variables `VITE_FIREBASE_*`; la lectura/escritura remota del padrón y su sincronización en tiempo real no se han probado.
+- La puesta en marcha de la planilla definitiva se planifica para el 2026-12-04; ver `PLAN_PUESTA_EN_MARCHA_2026-12-04.md`.
+- Las etapas de Seminario permanecen en progreso y se retomarán después, por decisión del usuario.
+
+## Alcance vigente de la entrega inmediata — demostración ficticia
+
+- Para la fecha inmediata se mostrará el recorrido con datos ficticios. No se migrará el padrón de Excel/Sheets a Firestore ni se presentará la PWA como sistema operativo para productores reales.
+- El usuario autorizó una prueba puntual de escritura a la hoja actualmente configurada en el Webhook, usando únicamente datos ficticios. La PWA informó que la solicitud se guardó en la fila 3710; no se repitió el POST. Esto no valida la planilla definitiva.
+- La verificación de lectura posterior quedó inconclusa: una petición `action=buscar` devolvió la respuesta general de estado del Webhook y no la estructura de resultados esperada. Confirmar la versión desplegada y localizar la fila de prueba antes de considerar PA-04 aprobado o limpiar el registro.
+- La configuración temporal de escritura en desarrollo se aplicó al proceso del servidor, no a `.env.local`; el servidor se detuvo al terminar la prueba. Mantener las escrituras deshabilitadas por defecto.
+- El código de Firebase Auth existe y Email/Password está habilitado. Hay dos cuentas temporales de prueba, pero todavía no tienen perfiles `usuarios/{uid}`; las reglas no están publicadas ni probadas. No afirmar que los perfiles ya pueden iniciar sesión.
+- Si Oficina no acepta una solicitud, esta permanece pendiente; no se agrega una acción ni estado de rechazo y no se envía a Sheets.
+
+### Inspección remota no destructiva — 2026-12-03
+
+- En Firebase Console se comprobó que el proyecto `productores-tinogasta` tiene una base de Cloud Firestore y la colección `registros_productores`. No se inspeccionaron los valores de sus documentos, ni se crearon, editaron o borraron datos.
+- Authentication inicialmente apareció en su pantalla de configuración. Luego el usuario habilitó Email/Password y la consola mostró el proveedor como habilitado. No se crearon cuentas ni perfiles.
+- No se verificó que las reglas locales estén publicadas en el proyecto remoto. Tampoco se validaron credenciales de la app web ni una conexión desde la PWA.
+- Por lo tanto, el flujo remoto Firestore → aprobación → Sheets continúa sin probarse. Para usar las reglas actuales se requiere una cuenta autenticada con perfil activo; tras aquella inspección inicial se crearon dos cuentas temporales, pero siguen pendientes sus perfiles, la configuración de app, las reglas publicadas y la prueba remota.
+
+### Actualización de perfiles de prueba — 2026-12-03
+
+- Se verificó que las dos cuentas temporales de prueba existen en Firebase Authentication y que sus UID están disponibles.
+- La colección `usuarios` existe, pero estaba vacía. Se intentó abrir el formulario para agregar un documento; la consola no mostró el formulario y no se guardó ningún perfil.
+- No se inspeccionaron documentos ni se modificaron datos de otras colecciones; tampoco se publicaron reglas ni se probó el inicio de sesión desde la PWA.
+- Próximo paso: crear únicamente los dos perfiles autorizados en `usuarios/{uid}` cuando la consola permita completar el formulario; después verificar los campos y continuar con la publicación y prueba de reglas.
+
+### Actualización posterior — perfiles temporales creados y verificados (2026-12-03)
+
+- Se crearon y verificaron los perfiles temporales `AGENTE` y `ADMINISTRADOR` en `usuarios`, ambos con `activo: true`.
+- No se modificaron documentos de productores ni se guardaron UID o contraseñas en la documentación.
+- La revisión de nombres de `.env.local` encontró solo `VITE_SHEETS_WEBHOOK_URL`; no están definidas variables `VITE_FIREBASE_*`.
+- Se ajustaron las reglas locales y la consulta de la PWA: el agente solo puede leer sus propias solicitudes por `creadoPorUid`; el administrador mantiene la lectura completa de la cola.
+- El login desde la PWA, la configuración remota de la app, las reglas publicadas y la sincronización con Firebase/Sheets siguen sin probarse.
+- El siguiente paso es comprobar la configuración de la app y el acceso de ambos roles; publicar reglas solo después de validar el perfil administrativo y revisar los permisos.
 
 No anticipar estas respuestas en el código ni inventar campos. Completar [DECISIONES_PENDIENTES.md](./DECISIONES_PENDIENTES.md) durante el relevamiento.
 

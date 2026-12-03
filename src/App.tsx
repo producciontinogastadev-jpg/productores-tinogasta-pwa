@@ -1,39 +1,61 @@
 import React, { useState, useEffect } from 'react';
-import { RegistroProductorVid, RolUsuario, EstadoRegistro } from './types';
-import { MOCK_REGISTROS } from './data/mockData';
+import type { User } from 'firebase/auth';
+import { ProductorPadron, RegistroProductorVid, RolUsuario, EstadoRegistro, PerfilUsuario } from './types';
+import { MOCK_PADRON, MOCK_REGISTROS } from './data/mockData';
 import {
   dbObtenerTodos,
   dbGuardarRegistro,
   dbGuardarMultiples,
+  dbObtenerPadron,
+  dbGuardarPadronMultiples,
 } from './services/db';
 import {
   isFirebaseConfigured,
   fsGuardarRegistro,
   fsEscucharRegistros,
+  fsEscucharPadron,
+  fsGuardarProductorPadron,
+  fsCargarPadronDemo,
 } from './services/firebase';
-import { enviarRegistroASheets, isSheetsConfigured } from './services/sheets';
+import { enviarRegistroASheets, isSheetsLiveEnabled, ResultadoSheets } from './services/sheets';
 import { Navbar } from './components/Navbar';
 import { AgentForm } from './components/AgentForm';
 import { AdminReview } from './components/AdminReview';
 import { CloudUpload, HardDriveDownload } from 'lucide-react';
 
-export const App: React.FC = () => {
+interface AppProps {
+  isDemoMode?: boolean;
+  usuario?: User;
+  perfil?: PerfilUsuario;
+  onCerrarSesion?: () => Promise<void>;
+}
+
+export const App: React.FC<AppProps> = ({
+  isDemoMode = false,
+  usuario,
+  perfil,
+  onCerrarSesion,
+}) => {
   const [registros, setRegistros] = useState<RegistroProductorVid[]>([]);
+  const [padronProductores, setPadronProductores] = useState<ProductorPadron[]>([]);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [rol, setRol] = useState<RolUsuario>('AGENTE');
+  const [rolDemo, setRolDemo] = useState<RolUsuario>('AGENTE');
+  const rol = perfil?.rol ?? rolDemo;
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [mensajeSincronizacion, setMensajeSincronizacion] = useState<string | null>(null);
+  const [errorSesion, setErrorSesion] = useState<string | null>(null);
 
-  const usuarioAgente = 'agente.campo@tinogasta.gob.ar';
-  const usuarioAdmin = 'admin.produccion@tinogasta.gob.ar';
+  const usuarioAgente = usuario?.email || 'agente-demo@local';
+  const usuarioAdmin = perfil?.nombre || usuario?.email || 'administrador-demo@local';
 
   // 1. Cargar datos persistentes desde IndexedDB al iniciar
   useEffect(() => {
     async function inicializarAlmacenamientoLocal() {
       try {
         const registrosEnDisco = await dbObtenerTodos();
+        const padronEnDisco = await dbObtenerPadron();
 
         if (registrosEnDisco.length === 0) {
           if (!isFirebaseConfigured) {
@@ -45,12 +67,39 @@ export const App: React.FC = () => {
             setRegistros([]);
           }
         } else {
-          // Cargar los registros reales persistidos en el dispositivo
-          setRegistros(registrosEnDisco);
+          const idsDemo = new Set(MOCK_REGISTROS.map((registro) => registro.id));
+          const registrosDemoMarcadosComoEnviados =
+            import.meta.env.DEV &&
+            !isFirebaseConfigured &&
+            !isSheetsLiveEnabled &&
+            registrosEnDisco.some(
+              (registro) =>
+                idsDemo.has(registro.id) && (registro.enviadoSheets || registro.filaSheets !== undefined)
+            );
+
+          if (registrosDemoMarcadosComoEnviados) {
+            const registrosNormalizados = registrosEnDisco.map((registro) =>
+              idsDemo.has(registro.id)
+                ? { ...registro, enviadoSheets: false, filaSheets: undefined }
+                : registro
+            );
+            await dbGuardarMultiples(registrosNormalizados);
+            setRegistros(registrosNormalizados);
+          } else {
+            setRegistros(registrosEnDisco);
+          }
+        }
+
+        if (padronEnDisco.length > 0) {
+          setPadronProductores(padronEnDisco);
+        } else if (!isFirebaseConfigured && import.meta.env.DEV) {
+          await dbGuardarPadronMultiples(MOCK_PADRON);
+          setPadronProductores(MOCK_PADRON);
         }
       } catch (error) {
         console.error('Error al inicializar IndexedDB:', error);
         setRegistros(MOCK_REGISTROS);
+        setPadronProductores(import.meta.env.DEV ? MOCK_PADRON : []);
       } finally {
         setIsLoaded(true);
       }
@@ -59,19 +108,44 @@ export const App: React.FC = () => {
     inicializarAlmacenamientoLocal();
   }, []);
 
-  // 2. Si Firebase está configurado, escuchar en tiempo real Firestore
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
+    const unsubscribe = fsEscucharPadron(
+      async (productoresNube) => {
+        await dbGuardarPadronMultiples(productoresNube);
+        setPadronProductores(productoresNube);
+      },
+      (error) => {
+        console.error('Error al escuchar el padrón de Firestore:', error);
+        setMensajeSincronizacion(`No se pudo actualizar el padrón local: ${error.message}`);
+      }
+    );
+
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  // 2. Si Firebase está configurado, escuchar en tiempo real Firestore
+  useEffect(() => {
+    if (!isFirebaseConfigured || !usuario || !perfil?.activo) return;
+
     const unsubscribe = fsEscucharRegistros(
+      usuario.uid,
+      perfil.rol,
       async (registrosNube) => {
+        setRegistros((prev) => {
+          const idsNube = new Set(registrosNube.map((r) => r.id));
+          const soloLocales = prev.filter(
+            (registro) =>
+              !idsNube.has(registro.id) &&
+              (perfil.rol === 'ADMINISTRADOR' || registro.creadoPorUid === usuario.uid)
+          );
+          return [...registrosNube, ...soloLocales];
+        });
+
         if (registrosNube.length > 0) {
-          // Conservar registros sólo locales (por ejemplo, pendientes de sincronizar).
-          setRegistros((prev) => {
-            const idsNube = new Set(registrosNube.map((r) => r.id));
-            const soloLocales = prev.filter((r) => !idsNube.has(r.id));
-            return [...registrosNube, ...soloLocales];
-          });
           // Actualizar la réplica local de IndexedDB
           await dbGuardarMultiples(registrosNube);
         }
@@ -82,7 +156,7 @@ export const App: React.FC = () => {
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [perfil?.activo, perfil?.rol, usuario?.uid]);
 
   // 3. Escuchar cambios de conectividad reales del dispositivo
   useEffect(() => {
@@ -111,40 +185,67 @@ export const App: React.FC = () => {
       const pendientesDeSubir = todos.filter((r) => r.estado === 'LOCAL');
 
       if (pendientesDeSubir.length > 0) {
-        const actualizados = todos.map((r) => {
-          if (r.estado === 'LOCAL') {
-            const regSincronizado: RegistroProductorVid = {
-              ...r,
-              estado: 'PENDIENTE',
-              historial: [
-                ...r.historial,
-                {
-                  fecha: new Date().toISOString(),
-                  usuario: usuarioAgente,
-                  accion: 'ACTUALIZACION',
-                  camposModificados: ['sincronizado_a_cola_firebase'],
-                },
-              ],
-            };
+        if (!isFirebaseConfigured) {
+          if (!import.meta.env.DEV || !isDemoMode) return;
 
-            // Si Firebase está activo, enviar a la nube
-            if (isFirebaseConfigured) {
-              fsGuardarRegistro(regSincronizado).catch((e) =>
-                console.error('Error subiendo a Firestore:', e)
-              );
-            }
+          const actualizados = todos.map((registro) =>
+            registro.estado === 'LOCAL'
+              ? {
+                  ...registro,
+                  estado: 'PENDIENTE' as const,
+                  historial: [
+                    ...registro.historial,
+                    {
+                      fecha: new Date().toISOString(),
+                      usuario: usuarioAgente,
+                      accion: 'ACTUALIZACION' as const,
+                      camposModificados: ['sincronizado_a_cola_demo_local'],
+                    },
+                  ],
+                }
+              : registro
+          );
+          await dbGuardarMultiples(actualizados);
+          setRegistros(actualizados);
+          setMensajeSincronizacion('Modo demostración local: la solicitud está en cola; Firebase no está conectado.');
+          setTimeout(() => setMensajeSincronizacion(null), 5000);
+          return;
+        }
 
-            return regSincronizado;
+        const actualizados = [...todos.filter((r) => r.estado !== 'LOCAL')];
+        let sincronizados = 0;
+        let fallidos = 0;
+
+        for (const registro of pendientesDeSubir) {
+          const regSincronizado: RegistroProductorVid = {
+            ...registro,
+            estado: 'PENDIENTE',
+            historial: [
+              ...registro.historial,
+              {
+                fecha: new Date().toISOString(),
+                usuario: usuarioAgente,
+                accion: 'ACTUALIZACION',
+                camposModificados: ['sincronizado_a_cola_firebase'],
+              },
+            ],
+          };
+
+          try {
+            await fsGuardarRegistro(regSincronizado);
+            actualizados.push(regSincronizado);
+            sincronizados += 1;
+          } catch (error) {
+            console.error(`Error sincronizando el registro ${registro.id}:`, error);
+            actualizados.push(registro);
+            fallidos += 1;
           }
-          return r;
-        });
+        }
 
         await dbGuardarMultiples(actualizados);
         setRegistros(actualizados);
 
-        setMensajeSincronizacion(
-          `¡Conexión activa! Se sincronizaron ${pendientesDeSubir.length} registro(s) guardados en el celular hacia Firebase.`
-        );
+        setMensajeSincronizacion(`Sincronizados: ${sincronizados}. Pendientes por error: ${fallidos}.`);
         setTimeout(() => setMensajeSincronizacion(null), 5000);
       }
     } catch (err) {
@@ -161,21 +262,58 @@ export const App: React.FC = () => {
     }
   };
 
-  // Guardar nuevo registro o actualización desde el formulario del agente
-  const handleGuardarRegistro = async (nuevoRegistro: RegistroProductorVid) => {
+  const handleCerrarSesion = async () => {
+    if (!onCerrarSesion) return;
     try {
-      // 1. Guardar físicamente en IndexedDB local del navegador
-      await dbGuardarRegistro(nuevoRegistro);
-      setRegistros((prev) => [nuevoRegistro, ...prev]);
-
-      // 2. Si hay conexión y Firebase está configurado, enviar a la nube
-      if (isOnline && nuevoRegistro.estado === 'PENDIENTE' && isFirebaseConfigured) {
-        await fsGuardarRegistro(nuevoRegistro);
-      }
+      await onCerrarSesion();
     } catch (error) {
-      console.error('Error al guardar registro:', error);
-      setRegistros((prev) => [nuevoRegistro, ...prev]);
+      const detalle = error instanceof Error ? error.message : 'Error desconocido';
+      setErrorSesion(`No se pudo cerrar la sesión: ${detalle}`);
     }
+  };
+
+  // Guardar nuevo registro o actualización desde el formulario del agente
+  const handleGuardarRegistro = async (nuevoRegistro: RegistroProductorVid): Promise<boolean> => {
+    const esDemoLocal = import.meta.env.DEV && isDemoMode && !isFirebaseConfigured;
+    const debeQuedarLocal = nuevoRegistro.estado === 'LOCAL' || (!isFirebaseConfigured && !esDemoLocal);
+    const registroConAutor: RegistroProductorVid = {
+      ...nuevoRegistro,
+      ...(debeQuedarLocal ? { estado: 'LOCAL' as const } : {}),
+      ...(usuario ? { creadoPor: usuario.email || nuevoRegistro.creadoPor, creadoPorUid: usuario.uid } : {}),
+    };
+
+    await dbGuardarRegistro(registroConAutor);
+    setRegistros((prev) => [registroConAutor, ...prev]);
+
+    if (!isOnline || registroConAutor.estado !== 'PENDIENTE') return false;
+    if (!isFirebaseConfigured) return esDemoLocal;
+
+    try {
+      await fsGuardarRegistro(registroConAutor);
+      return true;
+    } catch (error) {
+      console.error('Error sincronizando el registro con Firestore:', error);
+      const local = { ...registroConAutor, estado: 'LOCAL' as const };
+      await dbGuardarRegistro(local);
+      setRegistros((prev) => prev.map((registro) => (registro.id === local.id ? local : registro)));
+      const detalle = error instanceof Error ? error.message : 'Error desconocido';
+      setMensajeSincronizacion(`⚠️ Guardado en este dispositivo; no se pudo sincronizar con Firebase: ${detalle}`);
+      setTimeout(() => setMensajeSincronizacion(null), 8000);
+      return false;
+    }
+  };
+
+  const handleCargarPadronDemo = async () => {
+    if (!import.meta.env.DEV) {
+      throw new Error('Los datos ficticios solo se pueden cargar en desarrollo.');
+    }
+
+    if (isFirebaseConfigured) {
+      await fsCargarPadronDemo();
+    }
+
+    await dbGuardarPadronMultiples(MOCK_PADRON);
+    setPadronProductores(MOCK_PADRON);
   };
 
   // Confirmar registro desde la oficina y enviar a Google Sheets
@@ -183,10 +321,16 @@ export const App: React.FC = () => {
     const registroAConfirmar = registros.find((r) => r.id === id);
     if (!registroAConfirmar) return;
 
-    setMensajeSincronizacion('⏳ Enviando registro a Google Sheets...');
+    setMensajeSincronizacion(
+      isSheetsLiveEnabled
+        ? '⏳ Enviando registro a Google Sheets...'
+        : '⏳ Simulando la aprobación local; no se modificará Google Sheets...'
+    );
 
     const fecha = new Date().toISOString();
-    const resultadoSheets = await enviarRegistroASheets(registroAConfirmar);
+    const resultadoSheets: ResultadoSheets = registroAConfirmar.enviadoSheets
+      ? { success: true, fila: registroAConfirmar.filaSheets }
+      : await enviarRegistroASheets(registroAConfirmar);
 
     // Si Sheets falla, el registro NO se marca como confirmado: sigue pendiente y se puede reintentar.
     if (!resultadoSheets.success) {
@@ -223,8 +367,10 @@ export const App: React.FC = () => {
     const confirmado: RegistroProductorVid = {
       ...registroAConfirmar,
       estado: 'CONFIRMADO',
-      enviadoSheets: true,
-      filaSheets: resultadoSheets.fila ?? registroAConfirmar.filaSheets,
+      enviadoSheets: isSheetsLiveEnabled,
+      filaSheets: isSheetsLiveEnabled
+        ? resultadoSheets.fila ?? registroAConfirmar.filaSheets
+        : undefined,
       fechaRevision: fecha,
       revisadoPor: usuarioAdmin,
       historial: [
@@ -233,10 +379,54 @@ export const App: React.FC = () => {
           fecha,
           usuario: usuarioAdmin,
           accion: 'CONFIRMACION',
-          camposModificados: ['estado_confirmado', 'enviado_a_sheets'],
+          camposModificados: isSheetsLiveEnabled
+            ? ['estado_confirmado', 'enviado_a_sheets']
+            : ['estado_confirmado_en_demo'],
         },
       ],
     };
+
+    const productorPadronConfirmado: ProductorPadron = {
+      ...confirmado,
+      id: registroAConfirmar.productorExistenteId || registroAConfirmar.id,
+      productorExistenteId: undefined,
+      actualizadoEn: fecha,
+    };
+
+    try {
+      if (isFirebaseConfigured) {
+        await fsGuardarProductorPadron(productorPadronConfirmado);
+      }
+      await dbGuardarPadronMultiples([productorPadronConfirmado]);
+      setPadronProductores((prev) => [
+        productorPadronConfirmado,
+        ...prev.filter((productor) => productor.id !== productorPadronConfirmado.id),
+      ]);
+    } catch (error) {
+      const pendienteReplica: RegistroProductorVid = {
+        ...registroAConfirmar,
+        estado: 'PENDIENTE',
+        enviadoSheets: isSheetsLiveEnabled,
+        filaSheets: isSheetsLiveEnabled
+          ? resultadoSheets.fila ?? registroAConfirmar.filaSheets
+          : undefined,
+      };
+      await dbGuardarRegistro(pendienteReplica);
+      setRegistros((prev) => prev.map((r) => (r.id === id ? pendienteReplica : r)));
+      const detalle = error instanceof Error ? error.message : 'Error desconocido';
+      setMensajeSincronizacion(
+        `${isSheetsLiveEnabled ? 'Google Sheets recibió el cambio' : 'La aprobación quedó simulada sin modificar Google Sheets'}, pero no se pudo completar la actualización del padrón: ${detalle}. La solicitud sigue pendiente para reintento.`
+      );
+      if (isFirebaseConfigured) {
+        try {
+          await fsGuardarRegistro(pendienteReplica);
+        } catch (errorReplica) {
+          console.error('No se pudo actualizar la solicitud pendiente en Firestore:', errorReplica);
+        }
+      }
+      setTimeout(() => setMensajeSincronizacion(null), 8000);
+      return;
+    }
 
     setRegistros((prev) => prev.map((r) => (r.id === id ? confirmado : r)));
     await dbGuardarRegistro(confirmado);
@@ -250,9 +440,11 @@ export const App: React.FC = () => {
     setMensajeSincronizacion(
       actualizacionCreoFila
         ? '⚠️ Se confirmó, pero Google Sheets creó una fila nueva. Revisá la planilla para evitar duplicados.'
-        : `✓ Registro confirmado y guardado en Google Sheets${
+        : isSheetsLiveEnabled
+        ? `✓ Registro confirmado y guardado en Google Sheets${
             resultadoSheets.fila ? ` (Fila ${resultadoSheets.fila})` : ''
           }.`
+        : '✓ Aprobación simulada localmente. No se modificó Google Sheets.'
     );
     setTimeout(() => setMensajeSincronizacion(null), 7000);
   };
@@ -401,7 +593,10 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Navbar
         rol={rol}
-        onCambiarRol={setRol}
+        isDemoMode={isDemoMode}
+        usuarioActual={usuario?.email || perfil?.nombre || 'Modo demostración'}
+        onCambiarRol={setRolDemo}
+        onCerrarSesion={handleCerrarSesion}
         isOnline={isOnline}
         onToggleOnline={handleToggleOnline}
         colaPendienteCount={colaPendienteCount}
@@ -412,6 +607,11 @@ export const App: React.FC = () => {
         <div className="bg-emerald-600 text-white text-xs font-semibold py-2.5 px-4 text-center shadow-md flex items-center justify-center gap-2 animate-bounce">
           <CloudUpload className="w-4 h-4" />
           <span>{mensajeSincronizacion}</span>
+        </div>
+      )}
+      {errorSesion && (
+        <div role="alert" className="bg-red-50 text-red-800 border-b border-red-200 text-sm py-2 px-4 text-center">
+          {errorSesion}
         </div>
       )}
 
@@ -443,15 +643,17 @@ export const App: React.FC = () => {
             <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isSheetsConfigured
+                  isSheetsLiveEnabled
                     ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse'
                     : 'bg-amber-400'
                 }`}
               ></span>
               <span className="font-semibold text-slate-700 text-[11px]">
-                {isSheetsConfigured
+                {isSheetsLiveEnabled
                   ? 'Google Sheets: Conectado (Hoja REGISTRO)'
-                  : 'Google Sheets: Simulación Local'}
+                  : import.meta.env.DEV
+                    ? 'Google Sheets: Simulación segura (desarrollo)'
+                    : 'Google Sheets: No configurado'}
               </span>
             </div>
           </div>
@@ -470,16 +672,23 @@ export const App: React.FC = () => {
             isOnline={isOnline}
             onGuardarRegistro={handleGuardarRegistro}
             usuarioActual={usuarioAgente}
-            productoresRegistrados={registros}
+              productoresPadron={padronProductores}
+              esDemoPadron={import.meta.env.DEV}
+              esDemoLocal={import.meta.env.DEV && isDemoMode && !isFirebaseConfigured}
           />
         ) : (
           <AdminReview
             registros={registros}
+              padronProductores={padronProductores}
             onConfirmarRegistro={handleConfirmarRegistro}
             onBajaLogica={handleBajaLogica}
             onRestaurar={handleRestaurar}
             onActualizarRegistro={handleActualizarRegistro}
             usuarioAdmin={usuarioAdmin}
+              esDemoPadron={import.meta.env.DEV}
+              esSheetsSimulado={!isSheetsLiveEnabled}
+              puedeCargarPadronDemo={import.meta.env.DEV && (isDemoMode || perfil?.rol === 'ADMINISTRADOR')}
+              onCargarPadronDemo={handleCargarPadronDemo}
           />
         )}
       </main>

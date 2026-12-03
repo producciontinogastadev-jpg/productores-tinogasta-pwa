@@ -156,3 +156,82 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Validación:** `pnpm run build` y `node --check google-apps-script/Webhook.js` sin errores.
 - **Siguiente paso:** desplegar el Webhook actualizado en Apps Script y ejecutar las pruebas de aceptación en vivo (alta, actualización, baja/restauración y error de red).
 
+### 2026-12-03 — Sesión 20: Autenticación y preparación de puesta en marcha
+
+- **Objetivo:** implementar acceso por perfiles antes de la puesta en marcha con la planilla definitiva y dejar un checklist verificable para la visita del viernes 2026-12-04.
+- **Hecho:** se añadieron login Firebase Email/Password sin registro desde la PWA, persistencia de sesión y caché Firestore en IndexedDB, perfiles `AGENTE` / `ADMINISTRADOR`, vistas protegidas, UID de autor y reglas restrictivas. Se corrigió el reporte de sincronización para conservar registros en el dispositivo y no afirmar éxito antes de confirmar escritura en Firestore.
+- **Decisiones:** usuarios y perfiles se provisionan manualmente; no se guardan credenciales en el repositorio. La autenticación local y las reglas de Firestore no aseguran el Webhook público, por lo que su protección debe resolverse antes de datos reales. La igualdad entre dos servicios requiere especificar fuente oficial, clave estable y reconciliación de errores.
+- **Alcance académico:** por decisión del usuario, Seminario no se cierra para la fecha inmediata de Pasantía; se retomará después.
+- **Archivos:** `src/services/auth.ts`, `src/context/AuthContext.tsx`, `src/components/Login.tsx`, `src/components/AuthGate.tsx`, `src/services/firebase.ts`, `src/main.tsx`, `src/App.tsx`, `src/components/AgentForm.tsx`, `src/components/Navbar.tsx`, `src/types/index.ts`, `firestore.rules`, `vite.config.ts`, `INSTRUCCIONES_PROYECTO.md`, `PLAN_AUTENTICACION_ROLES.md`, `05_plan_piloto/PLAN_PUESTA_EN_MARCHA_2026-12-04.md`, contexto, decisiones, roadmap, pruebas, pendientes, revisión de entrega, avances de Etapa 4 y bitácora.
+- **Validación:** `npm.cmd run build` exitoso con TypeScript y Vite (1607 módulos); Auth quedó en chunk independiente y no se excedió el límite de tamaño. No se probaron Firebase Console, reglas remotas, autenticación real, Sheets ni Netlify; faltan cuentas y permisos de consola.
+- **Git:** base previa `367e47a` (2026-11-29); cambios de esta sesión no comprometidos ni publicados.
+- **Siguiente paso:** el 4 de diciembre, seguir el checklist, confirmar el esquema y adaptar la búsqueda al padrón Firestore, provisionar perfiles, publicar/probar reglas y resolver la protección del Webhook antes de operar con datos reales.
+
+### 2026-12-03 — Sesión 21: Padrón offline y demo ficticia
+
+- **Objetivo:** precisar el rol de Firestore en la consulta offline del padrón y preparar una demostración que no exponga datos reales.
+- **Decisiones:** Sheets sigue siendo la fuente oficial; Firestore mantiene el padrón aprobado como copia consultable y una cola separada. Cada dispositivo autorizado debe disponer del padrón activo antes de salir offline; la búsqueda se hace localmente. Las ediciones manuales en Sheets continuarán y deben reconciliarse a Firestore. Oficina compara con la fila oficial y reconcilia si la solicitud se hizo con una copia antigua. La demo utilizará solamente datos ficticios; no se subirá la copia real desprotegida desde este entorno.
+- **Hecho:** se separó en código la colección de padrón de la cola, se añadió almacenamiento IndexedDB para el padrón, escucha de Firestore y una carga de datos ficticios disponible solo en desarrollo. Agente y Oficina buscan en la copia local. En desarrollo la escritura a Sheets queda simulada. Se sanearon los ejemplos para que no parezcan datos personales reales.
+- **Archivos:** servicios y tipos en `src/`; componentes `AgentForm` y `AdminReview`; `firestore.rules`; `05_plan_piloto/CONTEXTO_PROYECTO.md`, `ROADMAP.md`, `DECISIONES_PENDIENTES.md`, `PLAN_PUESTA_EN_MARCHA_2026-12-04.md`, `PRUEBAS_ACEPTACION.md`, `PENDIENTES.md`, revisión de entrega, avances de Etapa 4 y bitácora.
+- **Validación:** `npm.cmd run build` exitoso. En navegador se encontró un registro sintético con conexión y modo offline; no hubo peticiones al Webhook de Sheets. No se verificó Firebase remoto: `.env.local` no contiene configuración Firebase.
+- **Pendiente:** configurar proyecto Firebase de desarrollo, probar Rules y sincronización en tiempo real; definir clave estable, sincronización de ediciones manuales Sheets→Firestore y marca de frescura; no usar datos reales sin autorización y migración controlada.
+- **Seminario:** avance parcial documentado; no se cierra la etapa.
+
+### 2026-12-03 — Sesión 22: Validación del flujo ficticio local
+
+- **Objetivo:** permitir y verificar una demostración del ciclo offline y aprobación sin Firebase configurado, evitando afirmar que hubo escritura en Sheets.
+- **Hecho:** en modo desarrollo local, las solicitudes offline pasan a una cola local de demostración al recuperar conexión; Oficina puede aprobarlas y se actualiza el padrón ficticio local. Los indicadores y mensajes distinguen la aprobación simulada de un envío real. Se normalizan los estados de las muestras antiguas para que no aparezcan como enviadas a Sheets.
+- **Decisiones:** la simulación local sirve solo para demostrar interfaz y flujo; no reemplaza la sincronización remota ni habilita el uso con datos reales. La escritura a Sheets continúa simulada y no se realizaron llamadas al Webhook.
+- **Archivos:** `src/App.tsx`, `src/components/AgentForm.tsx`, `src/components/AdminReview.tsx`, `src/components/SyncStatusBadge.tsx`, `src/data/mockData.ts`, `src/services/sheets.ts`, `05_plan_piloto/CONTEXTO_PROYECTO.md`, `ROADMAP.md`, `PRUEBAS_ACEPTACION.md`, `PENDIENTES.md`, avances de Etapa 4 y bitácora.
+- **Validación:** `npm.cmd run build` exitoso (TypeScript y Vite, 1607 módulos); `git diff --check` sin errores (avisos informativos de LF/CRLF). En navegador se buscó un productor ficticio offline, se guardó una actualización, se reconectó, se aprobó desde Oficina y se verificó la actualización del padrón local. La aprobación generó cero solicitudes al Webhook; Firebase remoto no estaba configurado.
+- **Pendiente:** validar el flujo con Firebase de desarrollo, reglas publicadas y roles; resolver clave estable, reconciliación Sheets→Firestore y protección del Webhook antes de cualquier operación real.
+- **Seminario:** avance parcial documentado; etapa pendiente de completar según la decisión del usuario.
+
+### 2026-12-03 — Sesión 23: Prueba controlada de escritura ficticia en Sheets
+
+- **Objetivo:** comprobar si el recorrido de aprobación podía escribir un registro inequívocamente ficticio en Sheets, sin repetir solicitudes ni usar datos personales.
+- **Hecho:** se habilitó temporalmente `VITE_ENABLE_LIVE_SHEETS_IN_DEV` solo en el proceso local. La PWA completó el envío y mostró éxito con fila 3710. La consulta posterior `action=buscar` respondió con el estado general del Webhook en vez de resultados; no se confirmó independientemente la fila ni el mapeo escrito.
+- **Decisiones:** no repetir el POST para evitar duplicados. La prueba no valida Firebase, autenticación, reglas, fórmula AH ni operación real. Mantener la escritura deshabilitada por defecto y localizar el registro de prueba antes de limpiarlo.
+- **Archivos:** actualizados `05_plan_piloto/CONTEXTO_PROYECTO.md`, `DECISIONES_PENDIENTES.md`, `ROADMAP.md`, `PRUEBAS_ACEPTACION.md`, `PLAN_PUESTA_EN_MARCHA_2026-12-04.md`, `PENDIENTES.md`, `REVISION_ENTREGA_PENDIENTES.md`, `INSTRUCCIONES_PROYECTO.md`, este registro, la bitácora formal y los avances de Etapa 4.
+- **Validación:** resultado visible en la PWA: éxito, fila 3710; lectura posterior inconclusa. Se detuvo el servidor que tenía la habilitación temporal. `npm.cmd run build` pasó (1607 módulos) y `git diff --check` no reportó errores.
+- **Bloqueos:** Firebase Console y perfiles reales no configurados; respuesta de búsqueda del Webhook no coincide con el código fuente esperado; no se verificó la fila de Sheets de manera independiente.
+- **Siguiente paso:** confirmar la implementación activa del Webhook y localizar el registro ficticio antes de cualquier reintento o limpieza. Mantener la entrega como demostración, no sistema operativo.
+
+### 2026-12-03 — Sesión 24: Inspección remota de Firebase
+
+- **Objetivo:** comprobar el estado de Firebase antes de intentar validar la sincronización remota, sin alterar servicios ni datos.
+- **Hecho:** se confirmó en Firebase Console que el proyecto tiene Cloud Firestore y la colección `registros_productores`. No se inspeccionaron valores de documentos. El usuario habilitó Email/Password y la consola mostró el proveedor activo; no se crearon cuentas.
+- **Decisión:** no publicar reglas ni crear perfiles antes de contar con cuentas de prueba autorizadas. Sin perfil activo no se puede validar el flujo remoto con las reglas actuales.
+- **Archivos:** actualizados contexto del piloto, pendientes, plan de autenticación y avance de Etapa 4; bitácora y registro maestro.
+- **Validación:** inspección de consola de solo lectura y `git diff --check`; no se hicieron escrituras en Firebase ni en Sheets. La sincronización remota continúa sin validar.
+- **Siguiente paso:** crear cuentas de prueba desde Firebase Console (el usuario ingresa las contraseñas), provisionar perfiles, publicar/probar reglas y ejecutar la prueba ficticia de extremo a extremo sin repetir el POST de Sheets pendiente de verificar.
+
+### 2026-12-03 — Sesión 25: Verificación de cuentas y perfiles de prueba
+
+- **Objetivo:** completar la preparación de perfiles de rol para probar la autenticación remota, sin tocar datos de productores.
+- **Hecho:** se verificó que las dos cuentas temporales de prueba existen en Firebase Authentication y que sus UID están disponibles. La colección `usuarios` existe y está vacía.
+- **Bloqueo:** el intento de abrir el formulario para agregar un documento no mostró el editor. No se guardaron perfiles, no se publicaron reglas y no se inspeccionaron documentos ni se modificaron datos de otras colecciones.
+- **Decisiones:** mantener pendientes los perfiles y las pruebas; no publicar reglas restrictivas sin comprobar antes el perfil administrador. No guardar contraseñas ni UID en la documentación.
+- **Archivos:** actualizados `INSTRUCCIONES_PROYECTO.md`, `PENDIENTES.md`, `PLAN_AUTENTICACION_ROLES.md`, `05_plan_piloto/CONTEXTO_PROYECTO.md`, `05_plan_piloto/ROADMAP.md`, `04_seminario/ETAPA-5-IMPLEMENTACION/implementacion.md`, este registro y la bitácora del día.
+- **Validación:** revisión visual de Firebase Console. Se confirmó que `usuarios` no tiene documentos; no hubo escrituras en Firestore ni en Sheets. No se ejecutó build porque solo se actualizó documentación.
+- **Siguiente paso:** volver a abrir la consola de Firestore y crear únicamente los dos perfiles autorizados; después revisar cada documento, configurar la conexión de la PWA y continuar con reglas y pruebas remotas.
+
+### 2026-12-03 — Sesión 26: Creación y verificación de perfiles temporales
+
+- **Objetivo:** completar los perfiles de prueba autorizados para los roles de Agente y Administrador, sin tocar datos de productores.
+- **Hecho:** se crearon y verificaron en Firestore los documentos de perfil `AGENTE` y `ADMINISTRADOR`; ambos tienen `activo: true`.
+- **Configuración:** la revisión de nombres en `.env.local` encontró solo `VITE_SHEETS_WEBHOOK_URL`; no hay variables `VITE_FIREBASE_*`.
+- **Decisiones:** mantener sin publicar las reglas hasta probar el acceso administrativo; no guardar contraseñas ni UID; no inspeccionar ni modificar documentos de productores o datos de Sheets.
+- **Archivos:** actualizados `PENDIENTES.md`, `PLAN_AUTENTICACION_ROLES.md`, `INSTRUCCIONES_PROYECTO.md`, documentos de `05_plan_piloto/`, `04_seminario/ETAPA-5-IMPLEMENTACION/implementacion.md`, `REVISION_ENTREGA_PENDIENTES.md` y las bitácoras.
+- **Validación:** verificación visual en Firebase Console de ambos documentos y sus roles/estado activo. No se probaron login desde la PWA, reglas remotas ni sincronización. No se ejecutó build porque el trabajo fue documental y de consola.
+- **Siguiente paso:** configurar Firebase en la PWA sin exponer valores, probar login con ambos perfiles y validar reglas antes de declarar operativa la autenticación.
+
+### 2026-12-03 — Sesión 27: Lectura de solicitudes restringida por rol
+
+- **Objetivo:** limitar la lectura de solicitudes para que el agente solo consulte sus propios documentos y la oficina conserve la bandeja completa.
+- **Hecho:** se ajustaron las reglas locales de Firestore y el listener de la PWA para filtrar solicitudes por `creadoPorUid` para agentes. El administrador mantiene acceso a la colección completa.
+- **Decisión:** aplicar mínimo privilegio a las solicitudes; la lectura del padrón aprobado sigue limitada a usuarios activos según las reglas existentes.
+- **Archivos:** `firestore.rules`, `src/services/firebase.ts`, `src/App.tsx`, `05_plan_piloto/PRUEBAS_ACEPTACION.md`, plan de autenticación, checklist del viernes, pendientes y documentación de avance.
+- **Validación:** `npm.cmd run build` pasó. No se publicaron reglas ni se probaron permisos remotos porque `.env.local` no contiene variables `VITE_FIREBASE_*`.
+- **Siguiente paso:** revisar y publicar el bloque de reglas en Firebase; luego probar con ambos perfiles que el agente solo recibe sus solicitudes y la oficina ve la bandeja completa.
+

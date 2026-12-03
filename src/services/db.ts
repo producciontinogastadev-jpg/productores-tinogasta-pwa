@@ -1,8 +1,9 @@
-import { RegistroProductorVid, EstadoRegistro } from '../types';
+import { ProductorPadron, RegistroProductorVid, EstadoRegistro } from '../types';
 
 const DB_NAME = 'RegistroTinogastaDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_REGISTROS = 'registros';
+const STORE_PADRON = 'padron_productores';
 
 /**
  * Inicializa y abre la base de datos IndexedDB local del navegador.
@@ -23,6 +24,11 @@ export function openDB(): Promise<IDBDatabase> {
         store.createIndex('estado', 'estado', { unique: false });
         store.createIndex('fechaCreacion', 'fechaCreacion', { unique: false });
         store.createIndex('dni', 'dni', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_PADRON)) {
+        const padron = db.createObjectStore(STORE_PADRON, { keyPath: 'id' });
+        padron.createIndex('dni', 'dni', { unique: false });
+        padron.createIndex('nroRegistro', 'nroRegistro', { unique: false });
       }
     };
 
@@ -74,6 +80,30 @@ export async function dbObtenerTodos(): Promise<RegistroProductorVid[]> {
 
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
+  });
+}
+
+export async function dbGuardarPadronMultiples(productores: ProductorPadron[]): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PADRON, 'readwrite');
+    const store = tx.objectStore(STORE_PADRON);
+
+    productores.forEach((productor) => store.put(productor));
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function dbObtenerPadron(): Promise<ProductorPadron[]> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PADRON, 'readonly');
+    const request = tx.objectStore(STORE_PADRON).getAll();
+
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
   });
 }
 
