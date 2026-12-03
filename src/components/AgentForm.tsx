@@ -169,7 +169,7 @@ export const AgentForm: React.FC<Props> = ({
     const nuevoRegistro: RegistroProductorVid = {
       id: `rec-${Date.now()}`,
       tipoTramite,
-      productorExistenteId: productorSeleccionado?.id,
+      ...(productorSeleccionado ? { productorExistenteId: productorSeleccionado.id } : {}),
       nroRegistro: productorSeleccionado?.nroRegistro || '',
       apellidoNombre: apellidoNombre.trim().toUpperCase() || 'PRODUCTOR NO IDENTIFICADO',
       dni: dni.trim(),

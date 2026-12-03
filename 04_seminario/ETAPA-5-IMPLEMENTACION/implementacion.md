@@ -39,3 +39,21 @@ Despliegue del frontend (Vercel/Netlify), publicación del Web App de Apps Scrip
 - El usuario encontró una fila ficticia en Sheets (fila física 3710; Nº de Registro 3705). Esto confirma la presencia de una escritura, pero no determina si corresponde al intento reciente ni si pasó por Vercel. El dominio de deployment redirigió el manifiesto a SSO; el proxy aún no está validado desde el dominio Production.
 - En otra prueba, Sheets confirmó la fila 3854, pero Firestore rechazó el documento del padrón por un campo opcional con valor `undefined`. Se corrigió localmente omitiendo ese campo y el Service Worker ahora deja pasar peticiones cross-origin y `/api` sin cachearlas. Build y seis pruebas pasan; falta publicar y verificar que el reintento complete Firestore sin nuevo POST a Sheets.
 - El fix se publicó en `e107969`; el usuario informó que pudo completar la confirmación. Permanece un aviso de Vercel SSO al solicitar el manifiesto desde la URL de deployment, pendiente de revisar desde el dominio Production.
+- En una actualización posterior, el navegador recibió HTTP 504 de `/api/sheets-proxy`. La lista de Apps Script mostró cinco `doPost` de 132–186 s, dos completadas y tres fallidas; el usuario encontró una fila con ese nombre y no observó el cambio solicitado en el distrito. Falta revisar detalles de ejecución y determinar la causa; no repetir la operación hasta correlacionar escrituras y fila.
+- El código `doPost` compartido usa DNI/Nº de Registro para localizar la fila y, si no la encuentra, sigue como alta; también no comprueba el resultado de `tryLock`. Son posibles causas/riesgos por verificar, no un diagnóstico confirmado.
+- Se preparó `apps-script/Code.gs` como candidato: comprueba el lock, evita que una actualización sin coincidencia agregue una fila y agrupa la escritura. Cinco pruebas locales pasaron; el usuario informa que publicó hoy la versión actual y conservó la URL. Falta validar en Apps Script/Sheets.
+- Se guardó el código original entregado por el usuario en `apps-script/backups/Code.gs.original-2026-12-03.txt`, separado del candidato corregido y sin desplegar.
+
+## Actualización — discrepancia de URL del proxy (2026-12-03)
+
+- Se confirmó en Apps Script la versión 7 del Web App y una respuesta `doGet` correcta para la hoja `REGISTRO`.
+- El POST de Production a `/api/sheets-proxy` devolvió 504. La lista compartida no muestra un `doPost` actual de versión 7; las ejecuciones largas visibles pertenecen a la versión 4 y son anteriores.
+- En las variables de Vercel, `SHEETS_WEBHOOK_URL` existe en Production, pero su URL apunta a un ID de implementación distinto del Web App versión 7.
+- No se modificó la planilla durante esta revisión. No repetir el POST hasta cambiar la variable para que apunte al `/exec` versión 7 y redeplegar Production.
+- Próximo paso: actualizar la variable sin divulgar su valor, redeplegar y comprobar la ruta del proxy antes de volver a probar una escritura.
+
+## Actualización — rechazo de campo opcional en Firestore (2026-12-03)
+
+- Al probar un alta nueva desde Production, Firestore rechazó `setDoc()` porque el objeto incluía `productorExistenteId: undefined` en `registros_productores`.
+- El formulario ahora omite ese campo cuando no se seleccionó un productor existente. `fsGuardarRegistro()` también lo omite al escribir, para permitir que un registro que ya quedó guardado localmente se sincronice tras el despliegue.
+- `npm.cmd run build` pasó. La corrección aún no está desplegada ni validada en Firebase; no crear otro registro para probar. Tras desplegar, sincronizar el mismo registro local.

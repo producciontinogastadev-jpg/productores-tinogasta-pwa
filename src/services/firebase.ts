@@ -74,7 +74,11 @@ const COLECCION_PADRON = import.meta.env.DEV ? 'demo_padron_productores' : 'padr
 export async function fsGuardarRegistro(registro: RegistroProductorVid): Promise<void> {
   if (!db) throw new Error('Cloud Firestore no está configurado.');
   const docRef = doc(db, COLECCION_REGISTROS, registro.id);
-  await setDoc(docRef, registro, { merge: true });
+  const { productorExistenteId, ...datosRegistro } = registro;
+  const datosFirestore = productorExistenteId === undefined
+    ? datosRegistro
+    : { ...datosRegistro, productorExistenteId };
+  await setDoc(docRef, datosFirestore, { merge: true });
 }
 
 /**

@@ -293,3 +293,36 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Archivos:** `PENDIENTES.md`, contexto y checklist de `05_plan_piloto/`, Etapa 5 y bitácoras.
 - **Próximo paso:** probar desde el dominio Production y revisar Deployment Protection si `/manifest.json` continúa redirigiendo a SSO.
 
+### 2026-12-03 — Sesión 34: Investigación de 504 al confirmar una actualización
+
+- **Objetivo:** diagnosticar la carga prolongada al aceptar una actualización enviada por el agente.
+- **Hecho:** el usuario reportó `POST /api/sheets-proxy` con HTTP 504. La lista de Apps Script mostró cinco ejecuciones `doPost` de 132–186 s (dos completadas y tres fallidas); al revisar, el usuario no observó cambios en la fila buscada.
+- **Seguimiento:** el usuario buscó por nombre y encontró una sola fila; el cambio solicitado era solo en el distrito y la fila sigue sin reflejarlo.
+- **Decisión:** no reintentar mientras no se correlacionen las ejecuciones con la fila, porque un 504 no garantiza que Apps Script no haya escrito. Los avisos del manifiesto/SSO son un problema separado.
+- **Validación:** se revisó el flujo de cliente/proxy: el cliente espera la respuesta sin timeout propio y asume que el cuerpo siempre es JSON. El detalle de error de Apps Script no se obtuvo, por lo que la causa de la lentitud sigue sin confirmar.
+- **Hallazgo adicional:** el `doPost` compartido busca la fila por DNI o Nº de Registro, cae a alta si no encuentra coincidencia e ignora el booleano de `tryLock`. No se confirmó que alguno de esos riesgos explique esta ejecución.
+- **Hecho adicional:** se preparó `apps-script/Code.gs` con bloqueo comprobado, rechazo seguro cuando no se encuentra la fila existente y escritura por lotes. Cinco pruebas locales con mocks pasaron.
+- **Seguimiento:** el usuario confirmó que publicó la versión actual de Apps Script hoy y mantuvo la URL existente; todavía no repitió la confirmación pendiente.
+- **Archivos:** `apps-script/Code.gs`, `apps-script/backups/Code.gs.original-2026-12-03.txt`, `tests/apps-script.test.cjs`, documentación de `05_plan_piloto/`, Etapa 5 y bitácoras.
+- **Próximo paso:** validar una sola vez la solicitud pendiente contra la fila existente. Ante 504, revisar ejecución y hoja antes de otro intento.
+
+### 2026-12-03 — Sesión 35: URL de Apps Script desactualizada en Vercel
+
+- **Objetivo:** identificar por qué la confirmación seguía recibiendo 504 tras publicar la versión 7 del Web App.
+- **Hecho:** el `doGet` directo de la versión 7 respondió `online` para `REGISTRO`. La petición Production a `/api/sheets-proxy` dio 504 y no figura como `doPost` en la lista de ejecuciones compartida; las ejecuciones largas visibles corresponden a versión 4 y son anteriores.
+- **Hallazgo:** la variable `SHEETS_WEBHOOK_URL` existe en el ámbito Production de Vercel, pero su URL tiene un ID de implementación distinto al del Web App versión 7.
+- **Decisión:** no volver a enviar la solicitud. Primero actualizar `SHEETS_WEBHOOK_URL` a la URL `/exec` de la versión 7 y redeplegar Production; luego verificar la ruta antes de cualquier escritura.
+- **Archivos:** `PENDIENTES.md`, `04_seminario/ETAPA-5-IMPLEMENTACION/implementacion.md` y las bitácoras.
+- **Validación:** comparación visual de los IDs de implementación y lectura GET correcta; no hubo escrituras en Sheets ni cambios de código.
+- **Próximo paso:** corregir la variable en Vercel, redeplegar y validar el proxy; mantener pendiente la prueba de escritura.
+
+### 2026-12-03 — Sesión 36: Campo opcional inválido al sincronizar altas
+
+- **Objetivo:** diagnosticar el error de Firestore que apareció al probar la creación de un registro nuevo en Production.
+- **Hecho:** la consola mostró que `setDoc()` rechazó `productorExistenteId: undefined` en `registros_productores`. El flujo guarda el registro localmente cuando falla la sincronización.
+- **Cambio:** el formulario omite `productorExistenteId` si no existe selección; `fsGuardarRegistro()` también elimina el campo opcional ausente antes de escribir, cubriendo registros locales pendientes creados con la versión anterior.
+- **Decisión:** no crear otra solicitud. Desplegar la corrección y sincronizar el mismo registro local.
+- **Archivos:** `src/components/AgentForm.tsx`, `src/services/firebase.ts`, `PENDIENTES.md`, Etapa 5 de Seminario y bitácoras.
+- **Validación:** `npm.cmd run build` y `git diff --check` pasaron. No se hicieron escrituras en Sheets ni se desplegó el código.
+- **Próximo paso:** publicar el build corregido y verificar que el mismo registro llegue a Firestore antes de probar la revisión/confirmación en Sheets.
+

@@ -164,3 +164,18 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - El commit `e107969` quedó desplegado según el estado de Vercel y el usuario confirmó que pudo completar la confirmación del alta.
 - La consola posterior solo reportó la redirección del manifiesto a SSO y el aviso obsoleto del meta tag Apple. La redirección de SSO sigue pendiente para el dominio de deployment; es independiente de la confirmación ya completada.
 - No volver a confirmar el mismo registro. Si el error del listener Firestore 400 reaparece, revisarlo separadamente; no apareció en el último log compartido.
+
+## Demora al confirmar una actualización (2026-12-03)
+
+- El usuario reportó que la confirmación quedó mostrando “Enviando registro a Google Sheets…”. En la red se observó que `POST /api/sheets-proxy` respondió HTTP 504; luego el cliente reportó un `SyntaxError` al intentar interpretar como JSON la respuesta no JSON del gateway.
+- Los errores CORS compartidos corresponden a `/manifest.json` redirigido a SSO y no explican por sí solos el 504 del proxy.
+- La lista de ejecuciones de Apps Script mostró cinco `doPost` con duraciones de 132–186 segundos: dos completadas y tres fallidas. El usuario encontró una sola fila con ese nombre y comprobó que sigue sin cambios; la solicitud solo pretendía modificar el distrito. La lista no permite asociar cada ejecución con certeza a una solicitud ni muestra el detalle del error.
+- No reintentar. Próximo paso: inspeccionar el detalle/log de la ejecución fallida más reciente y correlacionar las ejecuciones completadas con la fila existente antes de cualquier nuevo envío. La causa de la demora y del fallo permanece sin confirmar.
+- En el código `doPost` compartido por el usuario, `productorExistenteId` solo activa la búsqueda; la fila se busca por DNI o Nº de Registro. Si no hay coincidencia, se usa `obtenerSiguienteFilaLibre` y se informa el trámite como `ALTA`, con riesgo de crear una fila nueva en vez de actualizar la existente. También se ignora el booleano de `tryLock(30000)`. Son riesgos observados en el código, pero todavía no se demostró cuál produjo esta incidencia.
+
+### Candidato de corrección preparado (2026-12-03)
+
+- Se creó `apps-script/Code.gs` a partir del código compartido por el usuario. En actualizaciones, verifica el resultado de `tryLock`, exige una coincidencia identificable y no convierte una búsqueda fallida en alta nueva; agrupa los valores de la fila en una escritura por lotes y vuelve a aplicar la fórmula de hectáreas.
+- El código original compartido se conservó como copia exacta en `apps-script/backups/Code.gs.original-2026-12-03.txt`; no forma parte del script que se debe pegar en Apps Script.
+- Cinco pruebas locales con mocks cubren la actualización, la prevención de alta accidental, la inserción legítima de un alta, los identificadores en conflicto y el lock ocupado.
+- El usuario confirmó que pegó y publicó el candidato como versión actual de la Web App hoy, conservando la URL existente. No se ha probado aún contra la planilla; el 504 y la actualización pendiente siguen sin validación.
