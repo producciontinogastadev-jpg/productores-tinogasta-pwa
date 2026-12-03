@@ -141,3 +141,8 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - El proxy se adaptó a la ruta `/api/sheets-proxy` mediante `api/sheets-proxy.mjs`; el cliente de producción usa esa ruta y la URL de Apps Script queda como variable server-side.
 - La adaptación local aún debe validarse, publicarse y probarse en Vercel con las variables de entorno configuradas. No se considera operativo el flujo remoto.
 - Mantener la advertencia anterior: comprobar en Sheets el POST ambiguo antes de reintentar; el endpoint directo de Apps Script continúa público.
+
+## Actualización de configuración Vercel (2026-12-03)
+
+- El usuario informó que cargó en Vercel las variables de entorno indicadas para Firebase y la función del proxy.
+- No se guardaron valores en la documentación. La configuración aún no se verificó desde el despliegue; falta confirmar que el nuevo build tomó las variables y probar la ruta con datos ficticios.

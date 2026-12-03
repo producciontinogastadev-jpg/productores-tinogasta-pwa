@@ -24,7 +24,7 @@ Las tareas de migración de las secciones 2 y 5 son para una etapa futura y no d
 - El build local pasa. Email/Password está habilitado y los perfiles temporales existen. El usuario confirmó el login administrativo y Firebase inicializado en el despliegue anterior de Netlify; la configuración y el login aún deben validarse en Vercel.
 - No se ha migrado el padrón definitivo a Firestore.
 - El Webhook actual de Apps Script es público. Ocultar acciones en la interfaz no impide que alguien invoque directamente el endpoint.
-- La función Vercel aún no está desplegada. Configurar las seis variables `VITE_FIREBASE_*` para el cliente y, en runtime server-side, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` y `SHEETS_WEBHOOK_URL`. No configurar `VITE_SHEETS_WEBHOOK_URL` en Vercel: expondría la dirección del Webhook en el bundle.
+- El usuario informó que cargó las seis variables `VITE_FIREBASE_*` y las tres variables server-side (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `SHEETS_WEBHOOK_URL`) en Vercel. No se inspeccionaron los valores ni se confirmó el despliegue; comprobar que el nuevo build las tomó. No configurar `VITE_SHEETS_WEBHOOK_URL` en Vercel.
 - La raíz de Git contiene la versión versionada de la app; hay una copia distinta y no trackeada dentro de `Propuestas/Propuesta 1 - Alta y Actualizacion Controlada/`. No desplegar la copia no versionada.
 - No se guardarán aquí credenciales, UID reales, datos personales, copias de la planilla ni enlaces que permitan escribir en producción.
 
@@ -98,7 +98,8 @@ Primero confirmar que existe un perfil administrativo válido para evitar bloque
 La autenticación de Firebase en la PWA **no protege por sí sola** el Webhook público. El cliente no debe contener un secreto compartido como sustituto de autenticación.
 
 - [x] Adaptar el proxy a la función Vercel `api/sheets-proxy.mjs`; valida la sesión Firebase y el perfil activo, y permite operaciones con Sheets solo a `ADMINISTRADOR`.
-- [ ] Configurar las seis variables `VITE_FIREBASE_*` y las tres variables server-side `SHEETS_WEBHOOK_URL`, `FIREBASE_API_KEY` y `FIREBASE_PROJECT_ID` en Vercel; no añadir la URL del Webhook con prefijo `VITE_`.
+- [x] El usuario informó que cargó en Vercel las seis variables `VITE_FIREBASE_*` y las tres variables server-side requeridas; no se registraron valores.
+- [ ] Confirmar que el despliegue nuevo recibió esas variables y no expone el Webhook en el bundle.
 - [ ] Probar lectura y escritura ficticia a través del proxy; confirmar el resultado en Sheets antes de reintentar el POST afectado por CORS.
 - [ ] Revisar el código del Webhook nuevo antes de desplegarlo.
 - [ ] Definir y verificar autorización del lado servidor para búsquedas/detalles del padrón y para escrituras. La autorización debe distinguir el rol administrativo, no solo comprobar que existe un usuario.

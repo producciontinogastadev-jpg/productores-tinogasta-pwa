@@ -34,4 +34,5 @@ Despliegue del frontend (Vercel/Netlify), publicación del Web App de Apps Scrip
 
 - Tras el cambio de hosting, el cliente de producción quedó dirigido a `/api/sheets-proxy` y el handler se adaptó a una función Web de Vercel en `api/sheets-proxy.mjs`.
 - Las variables server-side requeridas son `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` y `SHEETS_WEBHOOK_URL`; no se debe configurar `VITE_SHEETS_WEBHOOK_URL` en Vercel.
+- El usuario informó que cargó las variables indicadas en Vercel; no se verificó su presencia en runtime ni el resultado del nuevo despliegue.
 - Validación local: `npm.cmd run build`, las cinco pruebas del proxy y `git diff --check` pasaron; la URL del Webhook no aparece en el bundle de producción. El despliegue, la configuración remota y la escritura ficticia aún no se verificaron; la etapa permanece abierta.

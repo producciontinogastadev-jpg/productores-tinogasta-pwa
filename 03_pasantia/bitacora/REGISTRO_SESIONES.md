@@ -255,3 +255,12 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Bloqueos:** falta configurar las variables en Vercel, publicar el cambio y comprobar la ruta en el despliegue. El endpoint directo sigue público y debe verificarse la escritura previa antes de cualquier reintento.
 - **Próximos pasos:** cargar las variables de Vercel en los ámbitos autorizados, comprobar el despliegue de `/api/sheets-proxy`, probar login/roles con datos ficticios y localizar la escritura ambigua antes de confirmar otra solicitud.
 
+### 2026-12-03 — Sesión 30: Configuración reportada de variables Vercel
+
+- **Objetivo:** dejar actualizado el estado de configuración después de entregar el bloque de variables para Vercel.
+- **Hecho:** el usuario confirmó que pegó las variables indicadas. Se registró esa confirmación sin guardar los valores en documentación.
+- **Decisión:** tratar la configuración como reportada, no como validada; falta comprobar que el nuevo despliegue tomó las variables y que `/api/sheets-proxy` responde correctamente.
+- **Archivos:** `PENDIENTES.md`, `05_plan_piloto/CONTEXTO_PROYECTO.md`, `PLAN_PUESTA_EN_MARCHA_2026-12-04.md`, Etapa 5 de Seminario y las bitácoras.
+- **Validación:** revisión documental y `git diff --check`; no se inspeccionaron variables ni se hicieron solicitudes de escritura a Sheets.
+- **Siguiente paso:** verificar el despliegue de Vercel, el login de ambos perfiles y el proxy con datos ficticios; resolver la escritura previa ambigua antes de reintentar.
+
