@@ -264,3 +264,13 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Validación:** revisión documental y `git diff --check`; no se inspeccionaron variables ni se hicieron solicitudes de escritura a Sheets.
 - **Siguiente paso:** verificar el despliegue de Vercel, el login de ambos perfiles y el proxy con datos ficticios; resolver la escritura previa ambigua antes de reintentar.
 
+### 2026-12-03 — Sesión 31: Hallazgo de la fila ficticia en Sheets
+
+- **Objetivo:** verificar si la prueba de escritura ficticia había llegado a la hoja sin enviar otra solicitud.
+- **Hecho:** el usuario localizó una fila física 3710 con Nº de Registro 3705 y datos identificados como ficticios/de demostración.
+- **Decisión:** considerar confirmada la presencia de esa escritura, no reenviarla y no asumir que la escribió el proxy Vercel ni que corresponde al intento más reciente.
+- **Archivos:** `PENDIENTES.md`, contexto y roadmap de `05_plan_piloto/`, checklist de puesta en marcha, Etapa 5 de Seminario y las bitácoras.
+- **Validación:** inspección visual de la fila por parte del usuario. No se hicieron escrituras en Sheets.
+- **Bloqueo:** el navegador mostró redirección del manifiesto a SSO en una URL de deployment; en la captura compartida no aparece `/api/sheets-proxy`.
+- **Siguiente paso:** usar el dominio Production, revisar el POST existente y descartar duplicados antes de otra prueba ficticia.
+

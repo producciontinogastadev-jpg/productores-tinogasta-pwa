@@ -146,3 +146,9 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 
 - El usuario informó que cargó en Vercel las variables de entorno indicadas para Firebase y la función del proxy.
 - No se guardaron valores en la documentación. La configuración aún no se verificó desde el despliegue; falta confirmar que el nuevo build tomó las variables y probar la ruta con datos ficticios.
+
+## Evidencia de escritura ficticia en Sheets (2026-12-03)
+
+- El usuario encontró la fila física 3710, cuyo campo Nº de Registro es 3705 y cuyo contenido está identificado como ficticio/de demostración. Esto confirma que una escritura de prueba llegó a la planilla.
+- No se determinó si esa fila corresponde al intento más reciente ni si se escribió mediante el proxy Vercel. No volver a enviar ese registro hasta aclarar la correspondencia y descartar duplicados.
+- El último deployment reportado por GitHub figura exitoso, pero la URL de deployment abierta redirigió el manifiesto a Vercel SSO. Probar desde el dominio Production autorizado y revisar `/api/sheets-proxy` antes de declarar validada la integración.

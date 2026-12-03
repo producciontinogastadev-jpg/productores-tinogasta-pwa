@@ -9,9 +9,10 @@ Preparar una demostración funcional del flujo VID con datos ficticios y, si se 
 ## Alcance actualizado — 2026-12-03
 
 - La demostración puede mostrar carga, revisión, búsqueda/actualización ficticia y aprobación local. Esto no equivale a sincronización remota con Firebase.
-- Se autorizó una única escritura ficticia al Webhook actual. La PWA informó éxito y fila 3710, pero la lectura posterior `action=buscar` devolvió el estado general del Webhook y no resultados. No repetir el POST hasta comprobar la implementación activa y localizar la fila.
+- Se autorizó una escritura ficticia al Webhook. La PWA informó éxito y fila 3710, pero la lectura posterior `action=buscar` devolvió el estado general del Webhook. El usuario encontró luego la fila física 3710 (Nº de Registro 3705), identificada como ficticia. No repetir esa operación; aún no se confirmó si corresponde al último intento ni qué endpoint la escribió.
 - En el despliegue anterior de Netlify el usuario confirmó el inicio de sesión como administrador. Al confirmar una solicitud, el navegador reportó CORS al llamar directamente a Apps Script. El POST podría haberse procesado aunque el navegador no recibiera la respuesta: verificar Sheets antes de cualquier reintento.
-- Tras migrar el hosting a Vercel, se adaptó localmente la función `/api/sheets-proxy`; valida el token Firebase y exige perfil activo, y reserva las operaciones directas con Sheets al rol `ADMINISTRADOR`. Aún falta publicar, configurar sus variables de runtime y probar. La URL directa de Apps Script continúa pública.
+- Tras migrar el hosting a Vercel, se adaptó y publicó la función `/api/sheets-proxy`; Vercel reportó el deployment como exitoso. La URL de deployment abierta redirigió el manifiesto a SSO. Aún falta probar la ruta desde el dominio Production y confirmar el resultado del POST reciente. La URL directa de Apps Script continúa pública.
+- El usuario encontró una fila de prueba en la posición física 3710, con Nº de Registro 3705 y datos marcados como ficticios. Esto confirma que una escritura llegó a Sheets, pero no identifica si corresponde al último intento ni si pasó por el proxy Vercel. No repetir ese envío.
 - El `503 (Offline)` procede del fallback del service worker para una petición GET sin caché; no identifica por sí mismo el resultado del POST a Sheets.
 - El servidor local con escritura real habilitada fue detenido; la variable temporal no se guardó en `.env.local`.
 - Los perfiles temporales de prueba ya están creados y verificados; si no se logra verificar el login desde la PWA, las reglas publicadas o la fila de Sheets, mostrar el flujo como demo y dejarlo explícito. No entregar credenciales por documentación o chat grupal.
@@ -99,14 +100,14 @@ La autenticación de Firebase en la PWA **no protege por sí sola** el Webhook p
 
 - [x] Adaptar el proxy a la función Vercel `api/sheets-proxy.mjs`; valida la sesión Firebase y el perfil activo, y permite operaciones con Sheets solo a `ADMINISTRADOR`.
 - [x] El usuario informó que cargó en Vercel las seis variables `VITE_FIREBASE_*` y las tres variables server-side requeridas; no se registraron valores.
-- [ ] Confirmar que el despliegue nuevo recibió esas variables y no expone el Webhook en el bundle.
+- [ ] Confirmar que el despliegue Production recibió esas variables y no expone el Webhook en el bundle.
 - [ ] Probar lectura y escritura ficticia a través del proxy; confirmar el resultado en Sheets antes de reintentar el POST afectado por CORS.
 - [ ] Revisar el código del Webhook nuevo antes de desplegarlo.
 - [ ] Definir y verificar autorización del lado servidor para búsquedas/detalles del padrón y para escrituras. La autorización debe distinguir el rol administrativo, no solo comprobar que existe un usuario.
 - [ ] Si el endpoint no puede validar de forma segura la identidad/rol, no publicar el acceso a la planilla real ni habilitar escritura real desde la PWA ese día; mantener una demo aislada y registrar el bloqueo.
 - [ ] Crear una implementación nueva asociada solo a la planilla aprobada, con propietario y permisos confirmados.
 - [ ] Desactivar la implementación anterior únicamente después de verificar la nueva y conservar el procedimiento de reversión.
-- [ ] Configurar el Webhook como variable server-side `SHEETS_WEBHOOK_URL` en Vercel; no copiar su valor en documentación pública.
+- [x] El usuario informó que configuró `SHEETS_WEBHOOK_URL` como variable server-side en Vercel; no se guardó su valor en documentación.
 
 ## 5. Migración inicial Sheets → Firestore (fuera del alcance de la entrega inmediata)
 
@@ -129,7 +130,8 @@ Usar solo un registro de prueba autorizado o datos ficticios; no modificar un pr
 ### Para la demostración inmediata
 
 - [x] Recorrido local ficticio offline → cola local → aprobación en Oficina validado como PA-19; no demuestra Firebase.
-- [ ] Resolver la prueba de Sheets ya enviada: verificar la fila 3710 y el comportamiento de búsqueda sin repetir el POST.
+- [x] Localizar la fila de prueba: fila física 3710, Nº de Registro 3705. No se repitió el POST.
+- [ ] Determinar si esa fila corresponde al intento reciente y comprobar si hay una fila duplicada; no reenviar hasta aclararlo.
 - [ ] Si no se logra probar el login desde la PWA, presentar Auth/roles como implementados y con perfiles temporales provisionados, pero todavía no validados operativamente.
 
 - [ ] Login inválido y perfil inexistente: acceso denegado con mensaje entendible.
@@ -147,8 +149,8 @@ Usar solo un registro de prueba autorizado o datos ficticios; no modificar un pr
 
 ## 7. Publicación y cierre de jornada
 
-- [ ] Publicar solamente el commit revisado desde la raíz Git y verificar que Vercel desplegó ese mismo código.
-- [ ] Comprobar las variables de entorno en Vercel sin copiar sus valores a esta documentación.
+- [x] Publicar la adaptación y comprobar que Vercel reporta el deployment como exitoso; confirmar que se prueba el dominio Production.
+- [ ] Comprobar que el deployment Production tomó las variables de entorno sin copiar sus valores a esta documentación.
 - [ ] Verificar sitio publicado, login de cada perfil y el recorrido mínimo en el dispositivo correspondiente.
 - [ ] Registrar resultados reales, fallos y acciones pendientes en `PRUEBAS_ACEPTACION.md`, `PENDIENTES.md` y la bitácora.
 - [ ] No declarar finalizado el piloto si siguen abiertos fallos de acceso, duplicados, mapeo, escritura o protección del Webhook.

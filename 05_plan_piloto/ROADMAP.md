@@ -113,7 +113,7 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 
 **Criterio de salida:** solo los registros confirmados se agregan en el destino correcto y los reintentos no duplican filas.
 
-**Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. El proxy se adaptó a una función Vercel en `api/sheets-proxy.mjs`, con validación de sesión Firebase y rol administrador. Falta publicar el cambio, configurar variables de runtime, verificar si la solicitud previa llegó a Sheets y probar el flujo sin duplicados. La etapa sigue abierta.
+**Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. El proxy se adaptó a una función Vercel en `api/sheets-proxy.mjs`, con validación de sesión Firebase y rol administrador. El usuario localizó una fila ficticia en Sheets (fila física 3710), pero no se identificó si corresponde al intento más reciente ni si la escribió el proxy. Falta probar `/api/sheets-proxy` en el dominio Production y completar el flujo sin duplicados. La etapa sigue abierta.
 
 ## 8. Probar el recorrido y corregir
 
