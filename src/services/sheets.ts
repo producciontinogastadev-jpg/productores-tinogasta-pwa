@@ -2,13 +2,13 @@ import { RegistroProductorVid } from '../types';
 import { auth } from './firebase';
 
 /**
- * La producción usa una Netlify Function para evitar CORS y mantener la URL del Webhook fuera
+ * La producción usa una función de Vercel para evitar CORS y mantener la URL del Webhook fuera
  * del bundle del navegador. La URL directa queda disponible solo para desarrollo local.
  */
 const SHEETS_WEBHOOK_URL = import.meta.env.DEV
   ? import.meta.env.VITE_SHEETS_WEBHOOK_URL || import.meta.env.VITE_SHEETS_URL || ''
   : '';
-const SHEETS_PROXY_URL = '/.netlify/functions/sheets-proxy';
+const SHEETS_PROXY_URL = '/api/sheets-proxy';
 
 export const isSheetsConfigured = Boolean(
   import.meta.env.PROD ||

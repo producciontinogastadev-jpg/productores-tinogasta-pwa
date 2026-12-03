@@ -134,3 +134,10 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - Al confirmar un registro, el navegador bloqueó la respuesta de Apps Script por CORS. No se puede concluir desde ese error si el POST fue procesado; verificar la hoja antes de reintentar.
 - Se agregó al código versionado una Netlify Function que valida el token de Firebase y consulta el perfil propio en Firestore; solo un perfil activo `ADMINISTRADOR` puede escribir.
 - La función aún debe configurarse y desplegarse. La URL directa de Apps Script sigue pública, por lo que la integración no está autorizada para datos reales.
+
+## Actualización de despliegue — migración a Vercel (2026-12-03)
+
+- El usuario cambió el hosting conectado a GitHub de Netlify a Vercel.
+- El proxy se adaptó a la ruta `/api/sheets-proxy` mediante `api/sheets-proxy.mjs`; el cliente de producción usa esa ruta y la URL de Apps Script queda como variable server-side.
+- La adaptación local aún debe validarse, publicarse y probarse en Vercel con las variables de entorno configuradas. No se considera operativo el flujo remoto.
+- Mantener la advertencia anterior: comprobar en Sheets el POST ambiguo antes de reintentar; el endpoint directo de Apps Script continúa público.

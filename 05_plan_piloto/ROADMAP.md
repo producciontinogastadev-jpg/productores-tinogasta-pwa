@@ -113,7 +113,7 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 
 **Criterio de salida:** solo los registros confirmados se agregan en el destino correcto y los reintentos no duplican filas.
 
-**Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. Se implementó en código un proxy Netlify con validación de sesión Firebase y rol administrador para escrituras. Falta configurar variables de runtime, desplegar, verificar si la solicitud previa llegó a Sheets y probar el flujo sin duplicados. La etapa sigue abierta.
+**Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. El proxy se adaptó a una función Vercel en `api/sheets-proxy.mjs`, con validación de sesión Firebase y rol administrador. Falta publicar el cambio, configurar variables de runtime, verificar si la solicitud previa llegó a Sheets y probar el flujo sin duplicados. La etapa sigue abierta.
 
 ## 8. Probar el recorrido y corregir
 
@@ -137,7 +137,7 @@ El detalle ejecutable de los casos está en `PRUEBAS_ACEPTACION.md`.
 ## 9. Preparar el despliegue y cerrar el piloto
 
 **Actividades**
-- Crear o configurar Netlify con la cuenta dedicada cuando el producto esté listo para publicarse.
+- Configurar Vercel conectado a GitHub y revisar sus variables de entorno antes de publicar.
 - Revisar variables de entorno, reglas de Firebase, permisos de Google y datos de prueba.
 - Desplegar y comprobar la versión publicada con usuarios autorizados.
 - Completar manual, evidencias e informe, y actualizar la bitácora.

@@ -9,7 +9,7 @@ La carpeta `Propuesta 1 - Alta y Actualizacion Controlada/` será la raíz del r
 - Todo el código fuente de la PWA.
 - Archivos de configuración y dependencias requeridos para instalar, probar y compilarla.
 - Recursos que utilice la aplicación.
-- Configuración y archivos necesarios para desplegarla en Netlify, cuando se llegue a esa etapa.
+- Configuración y archivos necesarios para desplegarla en Vercel.
 - Documentación activa del piloto, la bitácora de Pasantía y las etapas de Seminario que correspondan.
 
 Mantener la aplicación y sus archivos de despliegue en esta carpeta o en subcarpetas suyas. No crear dependencias de ejecución hacia archivos ubicados en la carpeta superior.

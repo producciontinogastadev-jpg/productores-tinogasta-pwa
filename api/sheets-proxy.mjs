@@ -17,7 +17,7 @@ function getConfiguration() {
   const webhookUrl = process.env.SHEETS_WEBHOOK_URL;
 
   if (!apiKey || !projectId || !webhookUrl) {
-    throw new Error('Faltan variables de entorno de la Netlify Function.');
+    throw new Error('Faltan variables de entorno de la función.');
   }
 
   const parsedWebhookUrl = new URL(webhookUrl);
@@ -140,7 +140,7 @@ async function readUpstreamJson(response) {
   }
 }
 
-export default async function handler(request) {
+export async function handleSheetsProxy(request) {
   let configuration;
   try {
     configuration = getConfiguration();
@@ -235,3 +235,5 @@ export default async function handler(request) {
     });
   }
 }
+
+export default handleSheetsProxy;

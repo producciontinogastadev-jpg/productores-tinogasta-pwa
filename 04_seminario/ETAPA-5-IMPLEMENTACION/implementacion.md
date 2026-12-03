@@ -23,9 +23,15 @@ Despliegue del frontend (Vercel/Netlify), publicación del Web App de Apps Scrip
 - No se modificaron documentos de productores ni se publicaron reglas.
 - Build de producción correcto tras el cambio. La etapa sigue abierta: falta configurar la app, probar el login de ambos roles, publicar/probar reglas y validar la sincronización remota.
 
-## Actualización — proxy Netlify para Apps Script (2026-12-03)
+## Actualización — proxy inicial Netlify para Apps Script (2026-12-03)
 
 - El usuario confirmó el inicio de sesión administrativo desde Netlify. El intento de confirmación reveló que el navegador bloquea por CORS la llamada directa a Apps Script; el resultado del POST debe verificarse en Sheets antes de reintentar.
 - Se implementó una Netlify Function same-origin que valida el token Firebase y el perfil activo en Firestore; las escrituras requieren el rol `ADMINISTRADOR`. La URL del Webhook se lee desde una variable de runtime y no desde el bundle del cliente.
 - Validación local: build de producción y cinco pruebas del proxy pasaron (sesión ausente, agente sin permiso de escritura ni lectura directa, escritura y búsqueda autorizadas del administrador). La interfaz también bloquea confirmaciones simultáneas.
 - Pendiente: configurar las variables de runtime en Netlify, desplegar y probar el flujo remoto con datos ficticios. El endpoint de Apps Script aún puede invocarse directamente y no debe usarse con datos reales.
+
+## Actualización — migración del proxy a Vercel (2026-12-03)
+
+- Tras el cambio de hosting, el cliente de producción quedó dirigido a `/api/sheets-proxy` y el handler se adaptó a una función Web de Vercel en `api/sheets-proxy.mjs`.
+- Las variables server-side requeridas son `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` y `SHEETS_WEBHOOK_URL`; no se debe configurar `VITE_SHEETS_WEBHOOK_URL` en Vercel.
+- Validación local: `npm.cmd run build`, las cinco pruebas del proxy y `git diff --check` pasaron; la URL del Webhook no aparece en el bundle de producción. El despliegue, la configuración remota y la escritura ficticia aún no se verificaron; la etapa permanece abierta.

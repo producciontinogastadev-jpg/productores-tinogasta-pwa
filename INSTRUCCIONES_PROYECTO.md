@@ -22,7 +22,7 @@ Ver 02_componentes_detallados/
 
 ## Limitaciones conocidas
 - Confirmar la planilla definitiva y su mapeo antes de migrar o desplegar cambios.
-- El proxy de Netlify para Apps Script valida la sesión Firebase y el rol antes de operar desde la PWA; falta configurar sus variables de runtime y probarlo en el despliegue.
+- La función `api/sheets-proxy.mjs` de Vercel valida la sesión Firebase y el rol antes de operar desde la PWA; falta configurar sus variables de runtime y probarla en el despliegue.
 - La URL directa del Webhook de Apps Script continúa siendo pública y puede invocarse sin pasar por el proxy; no usar con datos reales hasta proteger también ese endpoint.
 - No está definido el mecanismo de réplica/importación del padrón ni la clave estable para mantenerlo sincronizado entre Sheets y Firestore.
 - MVP acotado

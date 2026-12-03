@@ -245,3 +245,13 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Bloqueo:** faltan configurar en Netlify las variables server-side `SHEETS_WEBHOOK_URL`, `FIREBASE_API_KEY` y `FIREBASE_PROJECT_ID`, desplegar y comprobar el POST ambiguo.
 - **Próximos pasos:** configurar Functions/runtime en Netlify, publicar la versión, verificar Sheets antes de reintentar y realizar una prueba ficticia con agente/administrador. Mantener el Webhook directo fuera de uso real hasta protegerlo.
 
+### 2026-12-03 — Sesión 29: Migración del proxy de Apps Script a Vercel
+
+- **Objetivo:** adaptar la integración con Sheets al nuevo hosting Vercel conectado a GitHub.
+- **Hecho:** se trasladó el proxy a `api/sheets-proxy.mjs`, se cambió la ruta del cliente a `/api/sheets-proxy` y se ajustó el handler al formato Web `Request`/`Response` de Vercel. El Webhook queda en `SHEETS_WEBHOOK_URL` server-side; se documentó que no se debe añadir como variable `VITE_*` en Vercel.
+- **Decisiones:** separar las seis variables `VITE_FIREBASE_*` del cliente y las tres variables de runtime `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `SHEETS_WEBHOOK_URL`. No desplegar ni reintentar escrituras a Sheets hasta verificar el POST ambiguo y probar el flujo con datos ficticios.
+- **Archivos:** `api/sheets-proxy.mjs`, `src/services/sheets.ts`, `tests/sheets-proxy.test.mjs`, `netlify.toml`, `.env.example`, `INSTRUCCIONES_PROYECTO.md`, `REPOSITORIO_Y_DESPLIEGUE.md`, `PENDIENTES.md`, `05_plan_piloto/CONTEXTO_PROYECTO.md`, `ROADMAP.md`, `PLAN_PUESTA_EN_MARCHA_2026-12-04.md`, Etapa 5 de Seminario y las bitácoras.
+- **Validación:** `npm.cmd run build`, `node --test tests/sheets-proxy.test.mjs` (5 pruebas) y `git diff --check` pasaron. Se verificó que el bundle de producción no contiene una URL de Apps Script. No se desplegó ni se escribieron datos en Sheets.
+- **Bloqueos:** falta configurar las variables en Vercel, publicar el cambio y comprobar la ruta en el despliegue. El endpoint directo sigue público y debe verificarse la escritura previa antes de cualquier reintento.
+- **Próximos pasos:** cargar las variables de Vercel en los ámbitos autorizados, comprobar el despliegue de `/api/sheets-proxy`, probar login/roles con datos ficticios y localizar la escritura ambigua antes de confirmar otra solicitud.
+

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import sheetsProxy from '../netlify/functions/sheets-proxy.mjs';
+import vercelHandler, { handleSheetsProxy } from '../api/sheets-proxy.mjs';
 
 const originalFetch = globalThis.fetch;
 const originalEnvironment = {
@@ -16,7 +16,7 @@ function configureEnvironment() {
 }
 
 function createRequest({ method = 'POST', authorization, body, url } = {}) {
-  return new Request(url || 'https://example.netlify.app/.netlify/functions/sheets-proxy', {
+  return new Request(url || 'https://example.vercel.app/api/sheets-proxy', {
     method,
     headers: {
       ...(authorization ? { Authorization: authorization } : {}),
@@ -64,7 +64,7 @@ test('rejects a request without a Firebase session', async () => {
     throw new Error('Fetch must not be called without a token.');
   };
 
-  const response = await sheetsProxy(createRequest({ body: { id: 'record-1', tipoTramite: 'ALTA' } }));
+  const response = await vercelHandler(createRequest({ body: { id: 'record-1', tipoTramite: 'ALTA' } }));
   assert.equal(response.status, 401);
   assert.equal((await response.json()).success, false);
 });
@@ -73,7 +73,7 @@ test('blocks Sheets writes from an active agent profile', async () => {
   configureEnvironment();
   globalThis.fetch = mockFirebaseFetch('AGENTE');
 
-  const response = await sheetsProxy(createRequest({
+  const response = await handleSheetsProxy(createRequest({
     authorization: 'Bearer test-token',
     body: { id: 'record-1', tipoTramite: 'ALTA' },
   }));
@@ -105,7 +105,7 @@ test('forwards an authenticated administrator write and returns its Sheets row',
     });
   };
 
-  const response = await sheetsProxy(createRequest({
+  const response = await handleSheetsProxy(createRequest({
     authorization: 'Bearer test-token',
     body: { id: 'record-1', tipoTramite: 'ALTA' },
   }));
@@ -124,10 +124,10 @@ test('blocks direct Sheets searches from an active agent', async () => {
   configureEnvironment();
   globalThis.fetch = mockFirebaseFetch('AGENTE');
 
-  const response = await sheetsProxy(createRequest({
+  const response = await handleSheetsProxy(createRequest({
     method: 'GET',
     authorization: 'Bearer test-token',
-    url: 'https://example.netlify.app/.netlify/functions/sheets-proxy?action=buscar&q=vid&limit=1000',
+    url: 'https://example.vercel.app/api/sheets-proxy?action=buscar&q=vid&limit=1000',
   }));
   const result = await response.json();
 
@@ -158,10 +158,10 @@ test('allows an administrator to search with an enforced result limit', async ()
     });
   };
 
-  const response = await sheetsProxy(createRequest({
+  const response = await handleSheetsProxy(createRequest({
     method: 'GET',
     authorization: 'Bearer test-token',
-    url: 'https://example.netlify.app/.netlify/functions/sheets-proxy?action=buscar&q=vid&limit=1000',
+    url: 'https://example.vercel.app/api/sheets-proxy?action=buscar&q=vid&limit=1000',
   }));
   const result = await response.json();
 
