@@ -10,6 +10,9 @@ Preparar una demostración funcional del flujo VID con datos ficticios y, si se 
 
 - La demostración puede mostrar carga, revisión, búsqueda/actualización ficticia y aprobación local. Esto no equivale a sincronización remota con Firebase.
 - Se autorizó una única escritura ficticia al Webhook actual. La PWA informó éxito y fila 3710, pero la lectura posterior `action=buscar` devolvió el estado general del Webhook y no resultados. No repetir el POST hasta comprobar la implementación activa y localizar la fila.
+- El usuario confirmó el inicio de sesión como administrador desde Netlify. Al confirmar una solicitud, el navegador reportó CORS al llamar directamente a Apps Script. El POST podría haberse procesado aunque el navegador no recibiera la respuesta: verificar Sheets antes de cualquier reintento.
+- Se implementó localmente `/.netlify/functions/sheets-proxy`, que valida el token Firebase y exige perfil activo; las escrituras exigen rol `ADMINISTRADOR`. Aún falta configurar sus variables de runtime en Netlify, desplegar y probar. La URL directa de Apps Script continúa pública.
+- El `503 (Offline)` procede del fallback del service worker para una petición GET sin caché; no identifica por sí mismo el resultado del POST a Sheets.
 - El servidor local con escritura real habilitada fue detenido; la variable temporal no se guardó en `.env.local`.
 - Los perfiles temporales de prueba ya están creados y verificados; si no se logra verificar el login desde la PWA, las reglas publicadas o la fila de Sheets, mostrar el flujo como demo y dejarlo explícito. No entregar credenciales por documentación o chat grupal.
 
@@ -18,9 +21,10 @@ Las tareas de migración de las secciones 2 y 5 son para una etapa futura y no d
 ## Estado conocido antes de ir
 
 - El código de autenticación Email/Password, perfiles `AGENTE` / `ADMINISTRADOR` y las reglas por rol están implementados en la app versionada de la raíz del repositorio.
-- El build local pasa. Email/Password está habilitado y los perfiles temporales `AGENTE` y `ADMINISTRADOR` están creados y verificados. `.env.local` no contiene variables `VITE_FIREBASE_*`; todavía no se ha probado el login desde la PWA ni se han publicado/probado las reglas.
+- El build local pasa. Email/Password está habilitado y los perfiles temporales existen. El usuario confirmó el login administrativo y Firebase inicializado en Netlify; `.env.local` no contiene variables `VITE_FIREBASE_*`. Falta probar el agente y los permisos por rol en el flujo completo.
 - No se ha migrado el padrón definitivo a Firestore.
 - El Webhook actual de Apps Script es público. Ocultar acciones en la interfaz no impide que alguien invoque directamente el endpoint.
+- El proxy Netlify aún no está desplegado. Para habilitarlo, configurar en el entorno de funciones `SHEETS_WEBHOOK_URL`, `FIREBASE_API_KEY` y `FIREBASE_PROJECT_ID`; retirar `VITE_SHEETS_WEBHOOK_URL` del entorno de build para no incluir la dirección del Webhook en el bundle.
 - La raíz de Git contiene la versión versionada de la app; hay una copia distinta y no trackeada dentro de `Propuestas/Propuesta 1 - Alta y Actualizacion Controlada/`. No desplegar la copia no versionada.
 - No se guardarán aquí credenciales, UID reales, datos personales, copias de la planilla ni enlaces que permitan escribir en producción.
 
@@ -33,7 +37,7 @@ Las tareas de migración de las secciones 2 y 5 son para una etapa futura y no d
 - [ ] Confirmar acceso administrativo a Firebase Console, Netlify, Google Drive/Apps Script y al repositorio Git.
 - [ ] Rotar la contraseña de la cuenta Google del proyecto si sigue pendiente por la exposición previa y activar 2FA.
 - [ ] Solicitar que el repositorio pase a privado desde la cuenta propietaria si aún continúa público.
-- [ ] Verificar el commit que se va a publicar. El último commit conocido antes de esta sesión es `367e47a`; los cambios de autenticación de esta sesión todavía no están comprometidos.
+- [ ] Revisar el commit que se va a publicar. El despliegue actual incluye `f4d96ec`; los cambios del proxy de esta sesión aún no están comprometidos ni desplegados.
 - [ ] Ejecutar el build desde la raíz versionada y detenerse si falla.
 
 ## 2. Modelo de datos para una futura migración (fuera de la demo inmediata)
@@ -93,6 +97,9 @@ Primero confirmar que existe un perfil administrativo válido para evitar bloque
 
 La autenticación de Firebase en la PWA **no protege por sí sola** el Webhook público. El cliente no debe contener un secreto compartido como sustituto de autenticación.
 
+- [x] Implementar en código un proxy Netlify que valida la sesión Firebase y el perfil activo; permite escrituras solo a `ADMINISTRADOR`.
+- [ ] Configurar `SHEETS_WEBHOOK_URL`, `FIREBASE_API_KEY` y `FIREBASE_PROJECT_ID` con alcance de Functions/runtime en Netlify y desplegar la función.
+- [ ] Probar lectura y escritura ficticia a través del proxy; confirmar el resultado en Sheets antes de reintentar el POST afectado por CORS.
 - [ ] Revisar el código del Webhook nuevo antes de desplegarlo.
 - [ ] Definir y verificar autorización del lado servidor para búsquedas/detalles del padrón y para escrituras. La autorización debe distinguir el rol administrativo, no solo comprobar que existe un usuario.
 - [ ] Si el endpoint no puede validar de forma segura la identidad/rol, no publicar el acceso a la planilla real ni habilitar escritura real desde la PWA ese día; mantener una demo aislada y registrar el bloqueo.

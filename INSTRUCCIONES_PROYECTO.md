@@ -22,8 +22,8 @@ Ver 02_componentes_detallados/
 
 ## Limitaciones conocidas
 - Confirmar la planilla definitiva y su mapeo antes de migrar o desplegar cambios.
-- Las reglas Firestore de roles están en el código, pero falta publicarlas y probarlas. Existen dos cuentas temporales con perfiles de prueba `AGENTE` y `ADMINISTRADOR` verificados; falta probar el login desde la PWA. `.env.local` no contiene configuración `VITE_FIREBASE_*`.
-- El Webhook de Apps Script es público y necesita autorización del lado servidor antes de tratarlo como seguro para datos reales.
+- El proxy de Netlify para Apps Script valida la sesión Firebase y el rol antes de operar desde la PWA; falta configurar sus variables de runtime y probarlo en el despliegue.
+- La URL directa del Webhook de Apps Script continúa siendo pública y puede invocarse sin pasar por el proxy; no usar con datos reales hasta proteger también ese endpoint.
 - No está definido el mecanismo de réplica/importación del padrón ni la clave estable para mantenerlo sincronizado entre Sheets y Firestore.
 - MVP acotado
 - Offline primero para carga en campo (Prop1)

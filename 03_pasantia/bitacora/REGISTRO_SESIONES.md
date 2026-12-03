@@ -235,3 +235,13 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Validación:** `npm.cmd run build` pasó. No se publicaron reglas ni se probaron permisos remotos porque `.env.local` no contiene variables `VITE_FIREBASE_*`.
 - **Siguiente paso:** revisar y publicar el bloque de reglas en Firebase; luego probar con ambos perfiles que el agente solo recibe sus solicitudes y la oficina ve la bandeja completa.
 
+### 2026-12-03 — Sesión 28: Proxy Netlify para integración con Apps Script
+
+- **Objetivo:** resolver el bloqueo CORS observado al confirmar desde la PWA publicada, sin exponer la URL del Webhook en el bundle ni permitir escrituras desde el rol agente.
+- **Hecho:** se implementó `/.netlify/functions/sheets-proxy`; valida el token Firebase, comprueba el perfil activo en Firestore y reserva las consultas directas a Sheets y los POST para `ADMINISTRADOR`. El cliente de producción ahora llama al proxy. La interfaz bloquea confirmaciones simultáneas y muestra el estado de envío.
+- **Decisiones:** no usar `mode: no-cors`, porque oculta la respuesta; no repetir la solicitud afectada hasta verificar si Apps Script la procesó. El endpoint directo sigue público, así que no usar datos reales.
+- **Archivos:** `netlify/functions/sheets-proxy.mjs`, `netlify.toml`, `src/services/sheets.ts`, `tests/sheets-proxy.test.mjs`, `INSTRUCCIONES_PROYECTO.md`, `PENDIENTES.md`, documentos de `05_plan_piloto/`, Etapa 5 de Seminario y las bitácoras.
+- **Validación:** `npm.cmd run build`, `node --test tests/sheets-proxy.test.mjs` (5 pruebas) y `git diff --check` pasaron. No se desplegó la función ni se escribió en Sheets durante la validación.
+- **Bloqueo:** faltan configurar en Netlify las variables server-side `SHEETS_WEBHOOK_URL`, `FIREBASE_API_KEY` y `FIREBASE_PROJECT_ID`, desplegar y comprobar el POST ambiguo.
+- **Próximos pasos:** configurar Functions/runtime en Netlify, publicar la versión, verificar Sheets antes de reintentar y realizar una prueba ficticia con agente/administrador. Mantener el Webhook directo fuera de uso real hasta protegerlo.
+

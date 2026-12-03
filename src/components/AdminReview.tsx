@@ -23,6 +23,7 @@ interface Props {
   registros: RegistroProductorVid[];
   padronProductores: ProductorPadron[];
   onConfirmarRegistro: (id: string) => void;
+  confirmandoRegistroId: string | null;
   onBajaLogica: (id: string) => void;
   onRestaurar: (id: string) => void;
   onActualizarRegistro: (registroActualizado: RegistroProductorVid) => void;
@@ -37,6 +38,7 @@ export const AdminReview: React.FC<Props> = ({
   registros,
   padronProductores,
   onConfirmarRegistro,
+  confirmandoRegistroId,
   onBajaLogica,
   onRestaurar,
   onActualizarRegistro,
@@ -424,15 +426,18 @@ export const AdminReview: React.FC<Props> = ({
                         {reg.estado === 'PENDIENTE' && (
                           <button
                             onClick={() => onConfirmarRegistro(reg.id)}
+                            disabled={confirmandoRegistroId !== null}
                             title={
-                              esSheetsSimulado
+                              confirmandoRegistroId === reg.id
+                                ? 'Enviando confirmación…'
+                                : esSheetsSimulado
                                 ? 'Simular aprobación sin escribir en Google Sheets'
                                 : 'Confirmar y acomodar en Google Sheets'
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold transition-colors"
                           >
                             <CheckCheck className="w-3.5 h-3.5" />
-                            <span>Confirmar</span>
+                            <span>{confirmandoRegistroId === reg.id ? 'Enviando…' : 'Confirmar'}</span>
                           </button>
                         )}
 
@@ -941,11 +946,14 @@ export const AdminReview: React.FC<Props> = ({
                         onConfirmarRegistro(registroSeleccionado.id);
                         setRegistroSeleccionado(null);
                       }}
-                      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-colors"
+                      disabled={confirmandoRegistroId !== null}
+                      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm shadow-md transition-colors"
                     >
                       <CheckCircle className="w-4 h-4" />
                       <span>
-                        {registroSeleccionado.tipoTramite === 'ACTUALIZACION'
+                        {confirmandoRegistroId === registroSeleccionado.id
+                          ? 'Enviando confirmación…'
+                          : registroSeleccionado.tipoTramite === 'ACTUALIZACION'
                           ? esSheetsSimulado
                             ? 'Simular aprobación de actualización'
                             : 'Confirmar Actualización y Sincronizar Fila en Sheets'

@@ -1,20 +1,22 @@
 import { RegistroProductorVid } from '../types';
+import { auth } from './firebase';
 
 /**
- * URL del Webhook de Google Apps Script.
- * Se define con VITE_SHEETS_WEBHOOK_URL (nombre oficial) o VITE_SHEETS_URL (compatibilidad).
+ * La producción usa una Netlify Function para evitar CORS y mantener la URL del Webhook fuera
+ * del bundle del navegador. La URL directa queda disponible solo para desarrollo local.
  */
-const SHEETS_WEBHOOK_URL =
-  import.meta.env.VITE_SHEETS_WEBHOOK_URL ||
-  import.meta.env.VITE_SHEETS_URL ||
-  '';
+const SHEETS_WEBHOOK_URL = import.meta.env.DEV
+  ? import.meta.env.VITE_SHEETS_WEBHOOK_URL || import.meta.env.VITE_SHEETS_URL || ''
+  : '';
+const SHEETS_PROXY_URL = '/.netlify/functions/sheets-proxy';
 
 export const isSheetsConfigured = Boolean(
-  SHEETS_WEBHOOK_URL && SHEETS_WEBHOOK_URL.startsWith('https://script.google.com')
+  import.meta.env.PROD ||
+  (SHEETS_WEBHOOK_URL && SHEETS_WEBHOOK_URL.startsWith('https://script.google.com'))
 );
 
-export const isSheetsLiveEnabled = isSheetsConfigured && (
-  !import.meta.env.DEV || import.meta.env.VITE_ENABLE_LIVE_SHEETS_IN_DEV === 'true'
+export const isSheetsLiveEnabled = import.meta.env.PROD || (
+  isSheetsConfigured && import.meta.env.VITE_ENABLE_LIVE_SHEETS_IN_DEV === 'true'
 );
 
 export interface ResultadoSheets {
@@ -33,11 +35,36 @@ export interface ResultadoBusquedaSheets {
   error?: string;
 }
 
+async function getSheetsRequestConfig(): Promise<{
+  url: string;
+  headers: Record<string, string>;
+}> {
+  if (import.meta.env.PROD) {
+    const usuario = auth?.currentUser;
+    if (!usuario) {
+      throw new Error('Iniciá sesión para comunicarte con Google Sheets.');
+    }
+
+    return {
+      url: SHEETS_PROXY_URL,
+      headers: {
+        Authorization: `Bearer ${await usuario.getIdToken()}`,
+      },
+    };
+  }
+
+  if (!SHEETS_WEBHOOK_URL) {
+    throw new Error('Webhook de Google Sheets no configurado en este entorno.');
+  }
+
+  return {
+    url: SHEETS_WEBHOOK_URL,
+    headers: {},
+  };
+}
+
 /**
  * Envía un registro confirmado de productor a Google Sheets a través del Webhook de Apps Script.
- * 
- * NOTA TÉCNICA: Se utiliza Content-Type 'text/plain' para evitar la solicitud previa OPTIONS (CORS preflight)
- * que Google Apps Script rechaza, y 'redirect: follow' para seguir el redirect 302 que devuelve Google.
  */
 export async function enviarRegistroASheets(registro: RegistroProductorVid): Promise<ResultadoSheets> {
   if (!isSheetsLiveEnabled) {
@@ -58,23 +85,25 @@ export async function enviarRegistroASheets(registro: RegistroProductorVid): Pro
   }
 
   try {
-    const respuesta = await fetch(SHEETS_WEBHOOK_URL, {
+    const requestConfig = await getSheetsRequestConfig();
+    const respuesta = await fetch(requestConfig.url, {
       method: 'POST',
       headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
+        ...requestConfig.headers,
+        'Content-Type': import.meta.env.PROD ? 'application/json' : 'text/plain;charset=utf-8',
       },
       body: JSON.stringify(registro),
       redirect: 'follow',
     });
 
-    if (!respuesta.ok) {
-      throw new Error(`Error HTTP de Google Apps Script: ${respuesta.status} ${respuesta.statusText}`);
-    }
-
     const data = await respuesta.json();
 
-    if (!data.success) {
-      throw new Error(data.mensaje || 'Error desconocido retornado por Google Sheets');
+    if (!respuesta.ok || !data.success) {
+      throw new Error(
+        data.error ||
+          data.mensaje ||
+          `Error HTTP al comunicarse con Google Sheets: ${respuesta.status} ${respuesta.statusText}`
+      );
     }
 
     return {
@@ -83,19 +112,15 @@ export async function enviarRegistroASheets(registro: RegistroProductorVid): Pro
       tipoTramite: data.tipoTramite,
       mensaje: data.mensaje,
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error al enviar a Google Sheets:', err);
-    return {
-      success: false,
-      error: err.message || 'Error de conexión con Google Sheets',
-    };
+    return { success: false, error: err instanceof Error ? err.message : 'Error de conexión con Google Sheets' };
   }
 }
 
 /**
- * Busca productores existentes directamente en el padrón de Google Sheets.
- * Se usa para que el agente seleccione un registro ya existente y para que
- * Oficina pueda consultar cualquier productor, aunque no tenga registro en la PWA.
+ * Consulta productores en Google Sheets para operaciones administrativas.
+ * El agente debe usar la copia local del padrón para trabajar sin conexión.
  */
 export async function buscarProductoresEnSheets(
   consulta: string,
@@ -118,20 +143,27 @@ export async function buscarProductoresEnSheets(
   }
 
   try {
-    const url = `${SHEETS_WEBHOOK_URL}?action=buscar&q=${encodeURIComponent(texto)}&limit=${limite}`;
+    const requestConfig = await getSheetsRequestConfig();
+    const parametros = new URLSearchParams({
+      action: 'buscar',
+      q: texto,
+      limit: String(limite),
+    });
+    const url = `${requestConfig.url}?${parametros.toString()}`;
     const respuesta = await fetch(url, {
       method: 'GET',
+      headers: requestConfig.headers,
       redirect: 'follow',
     });
 
-    if (!respuesta.ok) {
-      throw new Error(`Error HTTP de Google Apps Script: ${respuesta.status} ${respuesta.statusText}`);
-    }
-
     const data = await respuesta.json();
 
-    if (!data.success) {
-      throw new Error(data.mensaje || 'Error desconocido retornado por Google Sheets');
+    if (!respuesta.ok || !data.success) {
+      throw new Error(
+        data.error ||
+          data.mensaje ||
+          `Error HTTP al buscar en Google Sheets: ${respuesta.status} ${respuesta.statusText}`
+      );
     }
 
     return {
@@ -142,12 +174,12 @@ export async function buscarProductoresEnSheets(
       total: typeof data.total === 'number' ? data.total : undefined,
       mensaje: data.mensaje,
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error al buscar en Google Sheets:', err);
     return {
       success: false,
       productores: [],
-      error: err.message || 'Error de conexión con Google Sheets',
+      error: err instanceof Error ? err.message : 'Error de conexión con Google Sheets',
     };
   }
 }

@@ -113,6 +113,8 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 
 **Criterio de salida:** solo los registros confirmados se agregan en el destino correcto y los reintentos no duplican filas.
 
+**Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. Se implementó en código un proxy Netlify con validación de sesión Firebase y rol administrador para escrituras. Falta configurar variables de runtime, desplegar, verificar si la solicitud previa llegó a Sheets y probar el flujo sin duplicados. La etapa sigue abierta.
+
 ## 8. Probar el recorrido y corregir
 
 **Pruebas mínimas**

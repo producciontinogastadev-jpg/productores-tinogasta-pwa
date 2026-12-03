@@ -127,3 +127,10 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 3. Confirmar con el usuario qué información nueva obtuvo y revisar el Excel cuando esté disponible.
 4. Actualizar los documentos antes de implementar cambios que dependan de esos datos.
 5. Registrar cada sesión en `03_pasantia/bitacora/`.
+
+## Actualización de integración — CORS y proxy Netlify (2026-12-03)
+
+- El usuario confirmó que el login administrativo funciona en el despliegue de Netlify.
+- Al confirmar un registro, el navegador bloqueó la respuesta de Apps Script por CORS. No se puede concluir desde ese error si el POST fue procesado; verificar la hoja antes de reintentar.
+- Se agregó al código versionado una Netlify Function que valida el token de Firebase y consulta el perfil propio en Firestore; solo un perfil activo `ADMINISTRADOR` puede escribir.
+- La función aún debe configurarse y desplegarse. La URL directa de Apps Script sigue pública, por lo que la integración no está autorizada para datos reales.

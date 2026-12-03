@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import { ProductorPadron, RegistroProductorVid, RolUsuario, EstadoRegistro, PerfilUsuario } from './types';
 import { MOCK_PADRON, MOCK_REGISTROS } from './data/mockData';
@@ -46,6 +46,8 @@ export const App: React.FC<AppProps> = ({
   );
   const [mensajeSincronizacion, setMensajeSincronizacion] = useState<string | null>(null);
   const [errorSesion, setErrorSesion] = useState<string | null>(null);
+  const [confirmandoRegistroId, setConfirmandoRegistroId] = useState<string | null>(null);
+  const confirmacionEnCurso = useRef(false);
 
   const usuarioAgente = usuario?.email || 'agente-demo@local';
   const usuarioAdmin = perfil?.nombre || usuario?.email || 'administrador-demo@local';
@@ -316,8 +318,27 @@ export const App: React.FC<AppProps> = ({
     setPadronProductores(MOCK_PADRON);
   };
 
-  // Confirmar registro desde la oficina y enviar a Google Sheets
   const handleConfirmarRegistro = async (id: string) => {
+    if (confirmacionEnCurso.current) return;
+
+    confirmacionEnCurso.current = true;
+    setConfirmandoRegistroId(id);
+    try {
+      await procesarConfirmacionRegistro(id);
+    } catch (error) {
+      console.error('No se pudo completar la confirmación del registro:', error);
+      const detalle = error instanceof Error ? error.message : 'error desconocido';
+      setMensajeSincronizacion(
+        `No se pudo completar la confirmación: ${detalle}. Verificá Google Sheets antes de reintentar.`
+      );
+    } finally {
+      confirmacionEnCurso.current = false;
+      setConfirmandoRegistroId(null);
+    }
+  };
+
+  // Confirmar registro desde la oficina y enviar a Google Sheets
+  const procesarConfirmacionRegistro = async (id: string) => {
     const registroAConfirmar = registros.find((r) => r.id === id);
     if (!registroAConfirmar) return;
 
@@ -681,6 +702,7 @@ export const App: React.FC<AppProps> = ({
             registros={registros}
               padronProductores={padronProductores}
             onConfirmarRegistro={handleConfirmarRegistro}
+            confirmandoRegistroId={confirmandoRegistroId}
             onBajaLogica={handleBajaLogica}
             onRestaurar={handleRestaurar}
             onActualizarRegistro={handleActualizarRegistro}
