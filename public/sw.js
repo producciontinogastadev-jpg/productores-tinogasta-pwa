@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tinogasta-pwa-v2';
+const CACHE_NAME = 'tinogasta-pwa-v3';
 
 // En desarrollo (localhost) no cacheamos nada para evitar conflictos con hot-reload
 const IS_DEV = self.location.hostname === 'localhost';
@@ -53,6 +53,9 @@ self.addEventListener('fetch', (event) => {
 
   // Ignorar esquemas no-HTTP (chrome-extension, etc.)
   if (!event.request.url.startsWith('http')) return;
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request)

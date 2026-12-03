@@ -115,6 +115,8 @@ Las actividades están ordenadas para no fijar el modelo de datos ni la integrac
 
 **Actualización del 2026-12-03:** el intento desde Netlify confirmó un bloqueo CORS al llamar directamente a Apps Script; el POST podría haberse procesado. El proxy se adaptó a una función Vercel en `api/sheets-proxy.mjs`, con validación de sesión Firebase y rol administrador. El usuario localizó una fila ficticia en Sheets (fila física 3710), pero no se identificó si corresponde al intento más reciente ni si la escribió el proxy. Falta probar `/api/sheets-proxy` en el dominio Production y completar el flujo sin duplicados. La etapa sigue abierta.
 
+**Incidencia adicional (2026-12-03):** una confirmación posterior escribió en Sheets (fila 3854), pero falló la actualización del padrón Firestore por un valor `undefined` en `productorExistenteId`. Se corrigió el payload localmente y se añadió una exclusión de tráfico Firestore/API al Service Worker. Falta desplegar y comprobar el reintento sin duplicar la fila.
+
 ## 8. Probar el recorrido y corregir
 
 **Pruebas mínimas**

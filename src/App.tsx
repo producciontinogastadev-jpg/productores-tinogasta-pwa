@@ -407,10 +407,10 @@ export const App: React.FC<AppProps> = ({
       ],
     };
 
+    const { productorExistenteId, ...datosProductorPadron } = confirmado;
     const productorPadronConfirmado: ProductorPadron = {
-      ...confirmado,
-      id: registroAConfirmar.productorExistenteId || registroAConfirmar.id,
-      productorExistenteId: undefined,
+      ...datosProductorPadron,
+      id: productorExistenteId || registroAConfirmar.id,
       actualizadoEn: fecha,
     };
 

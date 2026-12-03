@@ -13,6 +13,7 @@ Preparar una demostración funcional del flujo VID con datos ficticios y, si se 
 - En el despliegue anterior de Netlify el usuario confirmó el inicio de sesión como administrador. Al confirmar una solicitud, el navegador reportó CORS al llamar directamente a Apps Script. El POST podría haberse procesado aunque el navegador no recibiera la respuesta: verificar Sheets antes de cualquier reintento.
 - Tras migrar el hosting a Vercel, se adaptó y publicó la función `/api/sheets-proxy`; Vercel reportó el deployment como exitoso. La URL de deployment abierta redirigió el manifiesto a SSO. Aún falta probar la ruta desde el dominio Production y confirmar el resultado del POST reciente. La URL directa de Apps Script continúa pública.
 - El usuario encontró una fila de prueba en la posición física 3710, con Nº de Registro 3705 y datos marcados como ficticios. Esto confirma que una escritura llegó a Sheets, pero no identifica si corresponde al último intento ni si pasó por el proxy Vercel. No repetir ese envío.
+- En otra confirmación, el usuario informó que Sheets recibió el cambio en la fila 3854 y luego Firestore rechazó el documento del padrón por `productorExistenteId: undefined`. Se corrigió localmente eliminando el campo opcional del objeto; falta desplegar. No volver a enviar a Sheets: comprobar que la solicitud conserva `enviadoSheets` y la fila 3854 antes de reintentar la actualización Firestore.
 - El `503 (Offline)` procede del fallback del service worker para una petición GET sin caché; no identifica por sí mismo el resultado del POST a Sheets.
 - El servidor local con escritura real habilitada fue detenido; la variable temporal no se guardó en `.env.local`.
 - Los perfiles temporales de prueba ya están creados y verificados; si no se logra verificar el login desde la PWA, las reglas publicadas o la fila de Sheets, mostrar el flujo como demo y dejarlo explícito. No entregar credenciales por documentación o chat grupal.
@@ -132,6 +133,7 @@ Usar solo un registro de prueba autorizado o datos ficticios; no modificar un pr
 - [x] Recorrido local ficticio offline → cola local → aprobación en Oficina validado como PA-19; no demuestra Firebase.
 - [x] Localizar la fila de prueba: fila física 3710, Nº de Registro 3705. No se repitió el POST.
 - [ ] Determinar si esa fila corresponde al intento reciente y comprobar si hay una fila duplicada; no reenviar hasta aclararlo.
+- [ ] Tras desplegar el fix, verificar que el registro que ya está en la fila 3854 complete su réplica a Firestore sin crear otra fila en Sheets.
 - [ ] Si no se logra probar el login desde la PWA, presentar Auth/roles como implementados y con perfiles temporales provisionados, pero todavía no validados operativamente.
 
 - [ ] Login inválido y perfil inexistente: acceso denegado con mensaje entendible.

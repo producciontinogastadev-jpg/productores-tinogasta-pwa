@@ -274,3 +274,13 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Bloqueo:** el navegador mostró redirección del manifiesto a SSO en una URL de deployment; en la captura compartida no aparece `/api/sheets-proxy`.
 - **Siguiente paso:** usar el dominio Production, revisar el POST existente y descartar duplicados antes de otra prueba ficticia.
 
+### 2026-12-03 — Sesión 32: Corrección de réplica en Firestore tras escritura en Sheets
+
+- **Objetivo:** corregir el fallo que dejó pendiente en Firestore un alta que ya se había escrito en Sheets.
+- **Hecho:** el usuario reportó que Sheets aceptó la fila 3854 y que Firestore rechazó el padrón porque `productorExistenteId` tenía valor `undefined`. Se modificó el objeto de padrón para omitir el campo transitorio; el Service Worker ahora excluye tráfico cross-origin y `/api` del caché, con caché v3.
+- **Decisiones:** no repetir el POST de Sheets; tras el despliegue, confirmar que la solicitud conserva `enviadoSheets` y la fila ya asignada antes de reintentar solo la réplica Firestore. No incluir nombre, DNI ni correo del registro compartido por el usuario en la documentación.
+- **Archivos:** `src/App.tsx`, `public/sw.js`, `tests/service-worker.test.mjs`, `PENDIENTES.md`, documentos de `05_plan_piloto/`, Etapa 5 y bitácoras.
+- **Validación:** `npm.cmd run build`, `node --test tests/sheets-proxy.test.mjs tests/service-worker.test.mjs` (6 pruebas) y `git diff --check` pasaron.
+- **Bloqueos:** el fix aún no está desplegado. El `Listen/channel 400` y la redirección del manifiesto a SSO deben reevaluarse en el dominio Production.
+- **Siguiente paso:** publicar el fix, revisar que la fila 3854 no se duplique y volver a confirmar solo cuando el estado indique que Sheets ya recibió el cambio.
+

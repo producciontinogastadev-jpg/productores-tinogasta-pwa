@@ -152,3 +152,9 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - El usuario encontró la fila física 3710, cuyo campo Nº de Registro es 3705 y cuyo contenido está identificado como ficticio/de demostración. Esto confirma que una escritura de prueba llegó a la planilla.
 - No se determinó si esa fila corresponde al intento más reciente ni si se escribió mediante el proxy Vercel. No volver a enviar ese registro hasta aclarar la correspondencia y descartar duplicados.
 - El último deployment reportado por GitHub figura exitoso, pero la URL de deployment abierta redirigió el manifiesto a Vercel SSO. Probar desde el dominio Production autorizado y revisar `/api/sheets-proxy` antes de declarar validada la integración.
+
+## Error de confirmación Sheets → Firestore (2026-12-03)
+
+- En una prueba reportada por el usuario, Sheets confirmó la escritura en la fila 3854, pero `setDoc()` rechazó el guardado del padrón porque el objeto incluía `productorExistenteId: undefined`.
+- Se corrigió localmente la construcción del documento para omitir el campo opcional. El Service Worker también se ajustó para no interceptar ni cachear peticiones cross-origin o rutas `/api/`; se incrementó la versión de caché para retirar entradas anteriores.
+- Build y seis pruebas automatizadas pasaron. Falta desplegar y comprobar que el reintento complete Firestore sin repetir la escritura a Sheets. El error `Listen/channel 400` se debe volver a evaluar después del cambio; aún no está diagnosticado.
