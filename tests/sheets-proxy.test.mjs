@@ -7,12 +7,14 @@ const originalEnvironment = {
   FIREBASE_API_KEY: process.env.FIREBASE_API_KEY,
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
   SHEETS_WEBHOOK_URL: process.env.SHEETS_WEBHOOK_URL,
+  ENABLE_SHEETS_PROXY: process.env.ENABLE_SHEETS_PROXY,
 };
 
 function configureEnvironment() {
   process.env.FIREBASE_API_KEY = 'test-api-key';
   process.env.FIREBASE_PROJECT_ID = 'test-project';
   process.env.SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+  process.env.ENABLE_SHEETS_PROXY = 'true';
 }
 
 function createRequest({ method = 'POST', authorization, body, url } = {}) {
@@ -56,6 +58,23 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+});
+
+test('keeps the Sheets proxy disabled unless explicitly enabled', async () => {
+  configureEnvironment();
+  delete process.env.ENABLE_SHEETS_PROXY;
+  globalThis.fetch = async () => {
+    throw new Error('Fetch must not be called while the Sheets proxy is disabled.');
+  };
+
+  const response = await handleSheetsProxy(createRequest({
+    authorization: 'Bearer test-token',
+    body: { id: 'record-1', tipoTramite: 'ALTA' },
+  }));
+  const result = await response.json();
+
+  assert.equal(response.status, 404);
+  assert.equal(result.success, false);
 });
 
 test('rejects a request without a Firebase session', async () => {

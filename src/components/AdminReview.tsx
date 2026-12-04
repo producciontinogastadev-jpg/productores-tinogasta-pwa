@@ -7,6 +7,7 @@ import {
   Filter,
   CheckCircle,
   FileSpreadsheet,
+  Download,
   AlertTriangle,
   RotateCcw,
   Eye,
@@ -23,13 +24,14 @@ interface Props {
   registros: RegistroProductorVid[];
   padronProductores: ProductorPadron[];
   onConfirmarRegistro: (id: string) => void;
+  puedeConfirmar: boolean;
+  puedeExportarExcel: boolean;
   confirmandoRegistroId: string | null;
   onBajaLogica: (id: string) => void;
   onRestaurar: (id: string) => void;
   onActualizarRegistro: (registroActualizado: RegistroProductorVid) => void;
   usuarioAdmin: string;
   esDemoPadron: boolean;
-  esSheetsSimulado: boolean;
   puedeCargarPadronDemo: boolean;
   onCargarPadronDemo: () => Promise<void>;
 }
@@ -38,13 +40,14 @@ export const AdminReview: React.FC<Props> = ({
   registros,
   padronProductores,
   onConfirmarRegistro,
+  puedeConfirmar,
+  puedeExportarExcel,
   confirmandoRegistroId,
   onBajaLogica,
   onRestaurar,
   onActualizarRegistro,
   usuarioAdmin,
   esDemoPadron,
-  esSheetsSimulado,
   puedeCargarPadronDemo,
   onCargarPadronDemo,
 }) => {
@@ -55,16 +58,19 @@ export const AdminReview: React.FC<Props> = ({
   const [registroEditando, setRegistroEditando] = useState<RegistroProductorVid | null>(null);
 
   // La búsqueda usa la copia local recibida desde Firestore, también disponible offline.
-  const [busquedaSheets, setBusquedaSheets] = useState('');
-  const [errorBusquedaSheets, setErrorBusquedaSheets] = useState<string | null>(null);
-  const [productorSheets, setProductorSheets] = useState<RegistroProductorVid | null>(null);
+  const [busquedaPadron, setBusquedaPadron] = useState('');
+  const [errorPadron, setErrorPadron] = useState<string | null>(null);
+  const [productorSeleccionado, setProductorSeleccionado] = useState<RegistroProductorVid | null>(null);
   const [cargandoPadronDemo, setCargandoPadronDemo] = useState(false);
+  const [exportandoExcel, setExportandoExcel] = useState(false);
+  const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
 
   // Counters
   const pendientesCount = registros.filter((r) => r.estado === 'PENDIENTE').length;
   const confirmadosCount = registros.filter((r) => r.estado === 'CONFIRMADO').length;
   const localesCount = registros.filter((r) => r.estado === 'LOCAL').length;
   const inactivosCount = registros.filter((r) => r.estado === 'INACTIVO').length;
+  const registrosConfirmados = registros.filter((r) => r.estado === 'CONFIRMADO');
 
   const registrosFiltrados = registros.filter((r) => {
     const coincideEstado = filtroEstado === 'TODOS' || r.estado === filtroEstado;
@@ -89,45 +95,9 @@ export const AdminReview: React.FC<Props> = ({
     const supM2Num = typeof registroEditando.supM2 === 'number' ? registroEditando.supM2 : 0;
     const supHaCalculada = supM2Num > 0 ? parseFloat((supM2Num / 10000).toFixed(4)) : '';
 
-    // Detectar campos que tenían valor y quedaron vacíos: se borran explícitamente en Sheets.
-    const clavesLimpiables = [
-      'nroRegistro',
-      'apellidoNombre',
-      'dni',
-      'fechaNacimiento',
-      'telefono',
-      'distrito',
-      'genero',
-      'nombreEmprendimiento',
-      'domicilioEmprendimiento',
-      'domicilioParticular',
-      'resideEnPropiedad',
-      'situacionTenencia',
-      'supTotal',
-      'variedad',
-      'supM2',
-      'destino',
-      'riego',
-      'maquinaria',
-      'nivelDano',
-      'observaciones',
-    ] as const;
-
-    const camposLimpiar: string[] = [];
-    if (registroSeleccionado) {
-      clavesLimpiables.forEach((clave) => {
-        const antes = registroSeleccionado[clave];
-        const ahora = registroEditando[clave];
-        const estabaCargado = antes !== '' && antes !== null && antes !== undefined;
-        const quedoVacio = ahora === '' || ahora === null || ahora === undefined;
-        if (estabaCargado && quedoVacio) camposLimpiar.push(clave);
-      });
-    }
-
     const actualizado: RegistroProductorVid = {
       ...registroEditando,
       supHa: supHaCalculada,
-      ...(camposLimpiar.length > 0 ? { camposLimpiar } : {}),
       historial: [
         ...registroEditando.historial,
         {
@@ -144,9 +114,9 @@ export const AdminReview: React.FC<Props> = ({
     setModoEdicion(false);
   };
 
-  const resultadosSheets = busquedaSheets.trim().length >= 2
+  const resultadosPadron = busquedaPadron.trim().length >= 2
     ? padronProductores.filter((productor) => {
-        const consulta = busquedaSheets.trim().toLocaleLowerCase();
+        const consulta = busquedaPadron.trim().toLocaleLowerCase();
         return productor.apellidoNombre.toLocaleLowerCase().includes(consulta)
           || productor.dni.toLocaleLowerCase().includes(consulta)
           || productor.nroRegistro.toLocaleLowerCase().includes(consulta)
@@ -156,13 +126,28 @@ export const AdminReview: React.FC<Props> = ({
 
   const handleCargarPadronDemo = async () => {
     setCargandoPadronDemo(true);
-    setErrorBusquedaSheets(null);
+    setErrorPadron(null);
     try {
       await onCargarPadronDemo();
     } catch (error) {
-      setErrorBusquedaSheets(error instanceof Error ? error.message : 'No se pudo cargar el padrón ficticio.');
+      setErrorPadron(error instanceof Error ? error.message : 'No se pudo cargar el padrón ficticio.');
     } finally {
       setCargandoPadronDemo(false);
+    }
+  };
+
+  const handleExportarExcel = async () => {
+    setExportandoExcel(true);
+    setErrorExportacion(null);
+    try {
+      const { descargarRegistrosExcel } = await import('../services/exportExcel');
+      await descargarRegistrosExcel(registrosConfirmados);
+    } catch (error) {
+      setErrorExportacion(
+        error instanceof Error ? error.message : 'No se pudo generar el archivo Excel.'
+      );
+    } finally {
+      setExportandoExcel(false);
     }
   };
 
@@ -203,7 +188,7 @@ export const AdminReview: React.FC<Props> = ({
             <div>
               <div className="text-2xl font-black text-slate-900 tracking-tight">{confirmadosCount}</div>
               <div className="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">
-                {esSheetsSimulado ? 'Confirmados (demo)' : 'En Google Sheets'}
+                Confirmados
               </div>
             </div>
           </div>
@@ -245,7 +230,7 @@ export const AdminReview: React.FC<Props> = ({
               {esDemoPadron ? 'Consultar padrón ficticio offline' : 'Consultar padrón offline'}
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Búsqueda local de la copia descargada; no consulta Sheets en cada búsqueda.
+              Búsqueda local de la copia descargada; no consulta Firebase en cada búsqueda.
             </p>
             {puedeCargarPadronDemo && (
               <button
@@ -265,39 +250,38 @@ export const AdminReview: React.FC<Props> = ({
               <input
                 type="text"
                 placeholder="Nombre, DNI o Nº de registro..."
-                value={busquedaSheets}
-                onChange={(e) => setBusquedaSheets(e.target.value)}
+                value={busquedaPadron}
+                onChange={(e) => setBusquedaPadron(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-vinotinto-600 bg-white"
               />
             </div>
           </div>
         </div>
 
-        {errorBusquedaSheets && (
+        {errorPadron && (
           <p className="mt-3 text-[11px] text-red-600 font-medium flex items-center gap-1.5">
             <Info className="w-3.5 h-3.5" />
-            {errorBusquedaSheets}
+            {errorPadron}
           </p>
         )}
 
-        {busquedaSheets.trim().length >= 2 && resultadosSheets.length === 0 && !errorBusquedaSheets && (
+        {busquedaPadron.trim().length >= 2 && resultadosPadron.length === 0 && !errorPadron && (
           <p className="mt-3 text-[11px] text-slate-500">No se encontraron coincidencias en el padrón local.</p>
         )}
 
-        {resultadosSheets.length > 0 && (
+        {resultadosPadron.length > 0 && (
           <div className="mt-3 border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto">
-            {resultadosSheets.map((prod) => (
+            {resultadosPadron.map((prod) => (
               <button
                 key={prod.id}
                 type="button"
-                onClick={() => setProductorSheets(prod)}
+                onClick={() => setProductorSeleccionado(prod)}
                 className="w-full text-left p-2.5 hover:bg-vinotinto-50/60 text-xs transition-colors flex items-center justify-between gap-3"
               >
                 <div>
                   <div className="font-bold text-slate-900">{prod.apellidoNombre}</div>
                   <div className="text-slate-500 text-[11px]">
                     DNI: {prod.dni || 'S/D'} · Distrito: {prod.distrito || 'S/D'}
-                    {prod.filaSheets ? ` · Fila ${prod.filaSheets}` : ''}
                   </div>
                 </div>
                 <span className="text-[11px] font-semibold text-vinotinto-700 bg-vinotinto-50 px-2 py-0.5 rounded border border-vinotinto-200 whitespace-nowrap">
@@ -335,14 +319,44 @@ export const AdminReview: React.FC<Props> = ({
                 <option value="TODOS">Todos los estados</option>
                 <option value="PENDIENTE">Pendientes de revisión</option>
                 <option value="LOCAL">Guardados localmente</option>
-                <option value="CONFIRMADO">
-                  {esSheetsSimulado ? 'Confirmados (demo)' : 'Confirmados en Sheets'}
-                </option>
+                <option value="CONFIRMADO">Confirmados</option>
                 <option value="INACTIVO">Bajas lógicas</option>
               </select>
             </div>
           </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleExportarExcel}
+              disabled={
+                registrosConfirmados.length === 0 ||
+                exportandoExcel ||
+                !puedeExportarExcel
+              }
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-bold transition-colors"
+              title={
+                puedeExportarExcel
+                  ? 'Descargar en Excel los registros confirmados y activos'
+                  : 'Conectate a Firebase y esperá la sincronización para exportar datos actualizados'
+              }
+            >
+              <Download className="w-4 h-4" />
+              {exportandoExcel
+                ? 'Generando Excel...'
+                : `Exportar Excel (${registrosConfirmados.length})`}
+            </button>
+          </div>
         </div>
+        {errorExportacion && (
+          <p role="alert" className="px-4 py-2 text-xs text-red-700 bg-red-50 border-b border-red-100">
+            No se pudo exportar: {errorExportacion}
+          </p>
+        )}
+        <p className="px-4 py-2 text-[11px] text-slate-500 border-b border-slate-100">
+          {puedeExportarExcel
+            ? 'Se exportan los registros confirmados cargados en la app; las solicitudes pendientes y las bajas lógicas se excluyen.'
+            : 'Conectate a Firebase y esperá la sincronización para habilitar la exportación de datos actualizados.'}
+        </p>
 
         {/* Table */}
         <div className="overflow-x-auto">
@@ -408,9 +422,6 @@ export const AdminReview: React.FC<Props> = ({
                     <td className="px-4 py-3">
                       <SyncStatusBadge
                         estado={reg.estado}
-                        enviadoSheets={reg.enviadoSheets}
-                        filaSheets={reg.filaSheets}
-                        esSheetsSimulado={esSheetsSimulado}
                       />
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -426,18 +437,18 @@ export const AdminReview: React.FC<Props> = ({
                         {reg.estado === 'PENDIENTE' && (
                           <button
                             onClick={() => onConfirmarRegistro(reg.id)}
-                            disabled={confirmandoRegistroId !== null}
+                            disabled={confirmandoRegistroId !== null || !puedeConfirmar}
                             title={
                               confirmandoRegistroId === reg.id
-                                ? 'Enviando confirmación…'
-                                : esSheetsSimulado
-                                ? 'Simular aprobación sin escribir en Google Sheets'
-                                : 'Confirmar y acomodar en Google Sheets'
+                                ? 'Guardando aprobación…'
+                                : puedeConfirmar
+                                  ? 'Confirmar aprobación'
+                                  : 'Conectate a Firebase y esperá la sincronización antes de confirmar'
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold transition-colors"
                           >
                             <CheckCheck className="w-3.5 h-3.5" />
-                            <span>{confirmandoRegistroId === reg.id ? 'Enviando…' : 'Confirmar'}</span>
+                            <span>{confirmandoRegistroId === reg.id ? 'Guardando…' : 'Confirmar'}</span>
                           </button>
                         )}
 
@@ -494,12 +505,6 @@ export const AdminReview: React.FC<Props> = ({
                 <p className="text-xs text-slate-500 mt-0.5">
                   ID: {registroSeleccionado.id} · Creado por: {registroSeleccionado.creadoPor}
                 </p>
-                {registroSeleccionado.filaSheets && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></span>
-                    <span>Asentado en Google Sheets: Fila #{registroSeleccionado.filaSheets}</span>
-                  </div>
-                )}
               </div>
               <div className="flex items-center gap-2">
                 {!modoEdicion && registroSeleccionado.estado !== 'INACTIVO' && (
@@ -525,10 +530,8 @@ export const AdminReview: React.FC<Props> = ({
                 <Info className="w-4 h-4 text-indigo-600 mt-0.5 flex-shrink-0" />
                 <div>
                   <span className="font-bold">Regla de actualización parcial:</span>{' '}
-                  {esSheetsSimulado
-                    ? 'La aprobación de demostración no modifica Google Sheets. En una integración activa, las celdas en blanco '
-                    : 'Al confirmar, se actualizará la fila de este productor en Google Sheets. Las celdas que se hayan dejado en blanco '}
-                  <strong>conservan su valor anterior</strong> sin ser borradas.
+                  Al guardar cambios, los campos que no edites <strong>conservan su valor</strong>;
+                  si vacías un campo, ese cambio se guarda en Firebase.
                 </div>
               </div>
             )}
@@ -537,8 +540,8 @@ export const AdminReview: React.FC<Props> = ({
             {modoEdicion ? (
               <div className="space-y-4 text-xs">
                 <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                  Los campos que vacíes se borrarán explícitamente en la planilla. Los que dejes como
-                  están conservan su valor.
+                  Los campos que vacíes se guardarán vacíos en Firebase. Los que dejes como están
+                  conservan su valor.
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -946,26 +949,20 @@ export const AdminReview: React.FC<Props> = ({
                         onConfirmarRegistro(registroSeleccionado.id);
                         setRegistroSeleccionado(null);
                       }}
-                      disabled={confirmandoRegistroId !== null}
+                      disabled={confirmandoRegistroId !== null || !puedeConfirmar}
                       className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm shadow-md transition-colors"
                     >
                       <CheckCircle className="w-4 h-4" />
                       <span>
                         {confirmandoRegistroId === registroSeleccionado.id
-                          ? 'Enviando confirmación…'
-                          : registroSeleccionado.tipoTramite === 'ACTUALIZACION'
-                          ? esSheetsSimulado
-                            ? 'Simular aprobación de actualización'
-                            : 'Confirmar Actualización y Sincronizar Fila en Sheets'
-                          : esSheetsSimulado
-                          ? 'Simular aprobación de alta'
-                          : 'Confirmar Alta y Agregar Fila en Sheets'}
+                          ? 'Guardando aprobación…'
+                          : 'Confirmar y guardar en Firebase'}
                       </span>
                     </button>
                     <p className="text-center text-[11px] text-slate-500 mt-1.5">
-                      {esSheetsSimulado
-                        ? 'La aprobación es de demostración: no se escribirá en Google Sheets.'
-                        : 'Impacta directamente en la hoja `REGISTRO` y actualiza la pestaña `PROD.AGRICOLA`.'}
+                      {puedeConfirmar
+                        ? 'La solicitud aprobada queda disponible para la exportación Excel.'
+                        : 'Conectate a Firebase y esperá la sincronización antes de confirmar.'}
                     </p>
                   </div>
                 )}
@@ -976,7 +973,7 @@ export const AdminReview: React.FC<Props> = ({
       )}
 
       {/* FICHA DE SOLO LECTURA DEL PADRÓN */}
-      {productorSheets && (
+      {productorSeleccionado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -986,12 +983,11 @@ export const AdminReview: React.FC<Props> = ({
                   Ficha del padrón
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {esDemoPadron ? 'Registro ficticio de demostración' : 'Registro existente en Google Sheets'}
-                  {productorSheets.filaSheets ? ` · Fila #${productorSheets.filaSheets}` : ''}
+                  {esDemoPadron ? 'Registro ficticio de demostración' : 'Registro guardado en Firebase'}
                 </p>
               </div>
               <button
-                onClick={() => setProductorSheets(null)}
+                onClick={() => setProductorSeleccionado(null)}
                 className="text-slate-400 hover:text-slate-600 p-1 text-lg font-bold"
               >
                 ✕
@@ -1001,98 +997,98 @@ export const AdminReview: React.FC<Props> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
               <div>
                 <span className="text-slate-400 block font-medium">Productor</span>
-                <span className="font-bold text-slate-900">{productorSheets.apellidoNombre || 'S/D'}</span>
+                <span className="font-bold text-slate-900">{productorSeleccionado.apellidoNombre || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">DNI</span>
-                <span className="font-bold text-slate-900">{productorSheets.dni || 'S/D'}</span>
+                <span className="font-bold text-slate-900">{productorSeleccionado.dni || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Nº de registro</span>
-                <span className="font-bold text-slate-900">{productorSheets.nroRegistro || 'S/D'}</span>
+                <span className="font-bold text-slate-900">{productorSeleccionado.nroRegistro || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Distrito</span>
-                <span className="font-bold text-slate-900">{productorSheets.distrito || 'S/D'}</span>
+                <span className="font-bold text-slate-900">{productorSeleccionado.distrito || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Teléfono</span>
-                <span className="font-semibold text-slate-800">{productorSheets.telefono || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.telefono || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Fecha de nacimiento</span>
-                <span className="font-semibold text-slate-800">{productorSheets.fechaNacimiento || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.fechaNacimiento || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Género</span>
-                <span className="font-semibold text-slate-800">{productorSheets.genero || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.genero || 'S/D'}</span>
               </div>
               <div className="sm:col-span-2">
                 <span className="text-slate-400 block font-medium">Emprendimiento</span>
-                <span className="font-semibold text-slate-800">{productorSheets.nombreEmprendimiento || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.nombreEmprendimiento || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Reside en la propiedad</span>
-                <span className="font-semibold text-slate-800">{productorSheets.resideEnPropiedad || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.resideEnPropiedad || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Tenencia</span>
-                <span className="font-semibold text-slate-800">{productorSheets.situacionTenencia || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.situacionTenencia || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Superficie total</span>
                 <span className="font-semibold text-slate-800">
-                  {productorSheets.supTotal !== '' ? `${productorSheets.supTotal} ha` : 'S/D'}
+                  {productorSeleccionado.supTotal !== '' ? `${productorSeleccionado.supTotal} ha` : 'S/D'}
                 </span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Variedad VID</span>
-                <span className="font-bold text-vinotinto-800">{productorSheets.variedad || 'S/D'}</span>
+                <span className="font-bold text-vinotinto-800">{productorSeleccionado.variedad || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Superficie m²</span>
                 <span className="font-bold text-slate-900">
-                  {productorSheets.supM2 !== '' ? `${Number(productorSheets.supM2).toLocaleString()} m²` : 'S/D'}
+                  {productorSeleccionado.supM2 !== '' ? `${Number(productorSeleccionado.supM2).toLocaleString()} m²` : 'S/D'}
                 </span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Superficie Ha</span>
                 <span className="font-bold text-vinotinto-900">
-                  {productorSheets.supHa !== '' ? `${productorSheets.supHa} ha` : 'S/D'}
+                  {productorSeleccionado.supHa !== '' ? `${productorSeleccionado.supHa} ha` : 'S/D'}
                 </span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Destino</span>
-                <span className="font-semibold text-slate-800">{productorSheets.destino || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.destino || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Riego</span>
-                <span className="font-semibold text-slate-800">{productorSheets.riego || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.riego || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Maquinaria</span>
-                <span className="font-semibold text-slate-800">{productorSheets.maquinaria || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.maquinaria || 'S/D'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Factores climáticos</span>
-                <span className="font-semibold text-slate-800">{factoresTexto(productorSheets.factoresClimaticos)}</span>
+                <span className="font-semibold text-slate-800">{factoresTexto(productorSeleccionado.factoresClimaticos)}</span>
               </div>
               <div>
                 <span className="text-slate-400 block font-medium">Nivel de daño</span>
-                <span className="font-semibold text-slate-800">{productorSheets.nivelDano || 'S/D'}</span>
+                <span className="font-semibold text-slate-800">{productorSeleccionado.nivelDano || 'S/D'}</span>
               </div>
             </div>
 
             <div className="border border-slate-200 rounded-xl p-3 bg-white text-xs">
               <div className="font-bold text-slate-900 mb-1">Observaciones</div>
               <p className="text-slate-600 whitespace-pre-wrap">
-                {productorSheets.observaciones || 'Sin observaciones.'}
+                {productorSeleccionado.observaciones || 'Sin observaciones.'}
               </p>
             </div>
 
             <div className="pt-2 flex justify-end">
               <button
-                onClick={() => setProductorSheets(null)}
+                onClick={() => setProductorSeleccionado(null)}
                 className="px-4 py-2 rounded-xl bg-vinotinto-800 text-white text-xs font-bold hover:bg-vinotinto-900"
               >
                 Cerrar

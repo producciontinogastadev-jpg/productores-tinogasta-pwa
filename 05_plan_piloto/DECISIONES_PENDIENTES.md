@@ -172,3 +172,12 @@ Consultar `PLAN_PUESTA_EN_MARCHA_2026-12-04.md` antes de modificar la planilla d
 - Se decidió limitar la lectura de `registros_productores`: el agente solo accede a documentos con su propio `creadoPorUid`; el administrador puede consultar toda la cola. La consulta del cliente y las reglas locales ya reflejan esta decisión.
 - No se publicaron reglas ni se probó el inicio de sesión desde la PWA. La autenticación remota no se considera validada hasta ejecutar esas pruebas.
 - No se modificaron datos de productores ni de Google Sheets.
+
+## Decisión del primer entregable — 2026-12-03
+
+- Almacenamiento del piloto: Firebase/Firestore. Las solicitudes se mantienen separadas del padrón de prueba; confirmar una solicitud actualiza ambos documentos en una operación atómica.
+- Entrega de datos: exportar `.xlsx` desde Oficina únicamente con los registros confirmados y activos disponibles en la aplicación.
+- Integridad operativa: con Firebase configurado, la aprobación y la exportación se habilitan solo con conexión, snapshot recibido del servidor y sin escrituras pendientes; los registros solo locales no se incluyen en el Excel de Oficina.
+- Mantener Apps Script y su código de prueba; la PWA y el proxy no escribirán en Sheets durante este entregable. El proxy exige `ENABLE_SHEETS_PROXY=true` para habilitarse.
+- Retomar Sheets cuando la PWA y el formulario estén completos y se pueda validar que todos los campos se transmiten de forma íntegra. La fila ficticia 3710 y el 504 previo no deben reintentarse hasta correlacionar el resultado.
+- Validación pendiente: probar desde el despliegue autenticación, permisos, escritura/actualización en Firebase y descarga Excel con datos ficticios. No se validó Firebase remoto en esta sesión.

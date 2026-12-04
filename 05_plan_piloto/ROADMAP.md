@@ -160,3 +160,11 @@ El detalle ejecutable de los casos está en `PRUEBAS_ACEPTACION.md`.
 - La PWA completó una prueba controlada de escritura ficticia en la hoja actualmente configurada y reportó la fila 3710. La lectura posterior del Webhook no devolvió resultados de búsqueda, por lo que PA-04 queda sin verificación independiente y no debe repetirse el alta hasta resolverlo. Esto no valida la planilla definitiva.
 - PA-19 valida únicamente el flujo local ficticio. Firebase remoto, las cuentas/perfiles, reglas publicadas, sincronización del padrón y protección del Webhook siguen pendientes.
 - El Seminario permanece abierto y se retomará después, según la decisión del usuario.
+
+## Primer entregable funcional — 2026-12-03
+
+- Para el piloto inicial, Firebase/Firestore es el almacenamiento de solicitudes aprobadas y del padrón de prueba. La aprobación guarda ambos documentos con una escritura atómica.
+- Oficina exporta a `.xlsx` únicamente los registros confirmados y activos que están disponibles en la aplicación; no se exportan solicitudes pendientes ni bajas lógicas.
+- La PWA y el proxy no envían a Google Sheets en este alcance. El proxy requiere `ENABLE_SHEETS_PROXY=true`; sin esa activación devuelve 404. Apps Script y sus pruebas se conservan como prueba técnica previa, no como sincronización operativa de este entregable.
+- La integración con Sheets queda para después de completar y validar el formulario/PWA, de modo que se compruebe el mapeo y la integridad de cada dato antes de incorporarlo a la planilla.
+- Build de producción y pruebas locales pasan. La conexión remota de Firebase, el despliegue de esta versión y la verificación de roles/reglas siguen pendientes; la etapa no se declara completa.

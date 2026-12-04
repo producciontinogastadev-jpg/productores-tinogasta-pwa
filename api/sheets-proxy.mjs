@@ -141,6 +141,13 @@ async function readUpstreamJson(response) {
 }
 
 export async function handleSheetsProxy(request) {
+  if (process.env.ENABLE_SHEETS_PROXY !== 'true') {
+    return jsonResponse(404, {
+      success: false,
+      error: 'La integración con Sheets no está habilitada para este piloto.',
+    });
+  }
+
   let configuration;
   try {
     configuration = getConfiguration();

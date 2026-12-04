@@ -11,6 +11,12 @@ La propuesta amplia contempla una PWA offline-first y un flujo Firebase + Google
 ## Alcance vigente del piloto
 Para la entrega inmediata, seguir primero `05_plan_piloto/CONTEXTO_PROYECTO.md` y `05_plan_piloto/ROADMAP.md`: se presentará una demostración con datos ficticios, sin migrar el padrón ni operar con productores reales. El código de autenticación y roles está implementado, pero falta configuración y validación remota. Solo los registros revisados/confirmados se envían a Sheets. La prueba ficticia reciente del Webhook aún requiere verificación independiente. No considerar el sistema operativo hasta completar los requisitos de seguridad y las pruebas aplicables del checklist `05_plan_piloto/PLAN_PUESTA_EN_MARCHA_2026-12-04.md`.
 
+### Primer entregable vigente — 2026-12-03
+
+- La PWA guarda y revisa solicitudes en Firebase/Firestore. Oficina puede exportar a `.xlsx` los registros confirmados y activos cuando hay conexión, los datos se actualizaron desde el servidor y no quedan escrituras pendientes; los registros solo locales no se exportan.
+- No llamar a Apps Script/Sheets desde la PWA para este entregable. El proxy `/api/sheets-proxy` permanece deshabilitado salvo activación explícita de `ENABLE_SHEETS_PROXY=true`.
+- Conservar el código y las pruebas previas de Apps Script como evidencia técnica; retomar la integración operativa con Sheets después de completar la PWA y verificar la integridad del formulario y su mapeo.
+
 ## Límite del repositorio
 La app actualmente versionada y desplegada se encuentra en la raíz Git del workspace. Hay una copia separada no trackeada en `Propuestas/Propuesta 1 - Alta y Actualizacion Controlada/`; no desplegar ni mezclar esa copia hasta compararla y consolidar explícitamente la fuente. No incluir secretos ni datos reales. Revisar `REPOSITORIO_Y_DESPLIEGUE.md` antes de reorganizar el repositorio.
 

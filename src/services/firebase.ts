@@ -68,17 +68,20 @@ if (isFirebaseConfigured) {
 const COLECCION_REGISTROS = 'registros_productores';
 const COLECCION_PADRON = import.meta.env.DEV ? 'demo_padron_productores' : 'padron_productores';
 
+function datosRegistroFirestore(registro: RegistroProductorVid) {
+  const { productorExistenteId, ...datosRegistro } = registro;
+  return productorExistenteId === undefined
+    ? datosRegistro
+    : { ...datosRegistro, productorExistenteId };
+}
+
 /**
  * Guarda o actualiza un registro en Cloud Firestore.
  */
 export async function fsGuardarRegistro(registro: RegistroProductorVid): Promise<void> {
   if (!db) throw new Error('Cloud Firestore no está configurado.');
   const docRef = doc(db, COLECCION_REGISTROS, registro.id);
-  const { productorExistenteId, ...datosRegistro } = registro;
-  const datosFirestore = productorExistenteId === undefined
-    ? datosRegistro
-    : { ...datosRegistro, productorExistenteId };
-  await setDoc(docRef, datosFirestore, { merge: true });
+  await setDoc(docRef, datosRegistroFirestore(registro), { merge: true });
 }
 
 /**
@@ -88,7 +91,8 @@ export function fsEscucharRegistros(
   uid: string,
   rol: RolUsuario,
   onUpdate: (registros: RegistroProductorVid[]) => void,
-  onError?: (error: Error) => void
+  onError?: (error: Error) => void,
+  onServerSyncChange?: (sincronizado: boolean) => void
 ): Unsubscribe | null {
   if (!db) return null;
 
@@ -98,12 +102,16 @@ export function fsEscucharRegistros(
     : query(colRef, where('creadoPorUid', '==', uid));
   return onSnapshot(
     registrosQuery,
+    { includeMetadataChanges: true },
     (snapshot) => {
       const lista: RegistroProductorVid[] = [];
       snapshot.forEach((d) => {
         lista.push(d.data() as RegistroProductorVid);
       });
       onUpdate(lista);
+      onServerSyncChange?.(
+        !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites
+      );
     },
     (err) => {
       console.error('Error al escuchar Firestore:', err);
@@ -136,6 +144,21 @@ export function fsEscucharPadron(
 export async function fsGuardarProductorPadron(productor: ProductorPadron): Promise<void> {
   if (!db) throw new Error('Cloud Firestore no está configurado.');
   await setDoc(doc(db, COLECCION_PADRON, productor.id), productor, { merge: true });
+}
+
+export async function fsGuardarRegistroYPadron(
+  registro: RegistroProductorVid,
+  productor: ProductorPadron
+): Promise<void> {
+  const firestore = db;
+  if (!firestore) throw new Error('Cloud Firestore no está configurado.');
+
+  const batch = writeBatch(firestore);
+  batch.set(doc(firestore, COLECCION_REGISTROS, registro.id), datosRegistroFirestore(registro), {
+    merge: true,
+  });
+  batch.set(doc(firestore, COLECCION_PADRON, productor.id), productor, { merge: true });
+  await batch.commit();
 }
 
 export async function fsCargarPadronDemo(): Promise<void> {

@@ -6,6 +6,13 @@ Preparar una demostración funcional del flujo VID con datos ficticios y, si se 
 
 **Fuera del objetivo de esta jornada:** terminar o entregar las etapas de Seminario. El usuario decidió retomarlas más adelante.
 
+## Alcance vigente para la demostración — 2026-12-03
+
+- El recorrido a demostrar usa Firebase para guardar las solicitudes y el padrón ficticio; la Oficina exporta a `.xlsx` solo los registros confirmados y activos.
+- No realizar POST, búsqueda ni confirmación en Google Sheets durante esta demostración. La PWA no invoca Sheets y el proxy queda apagado salvo `ENABLE_SHEETS_PROXY=true`.
+- Las pruebas previas de Apps Script se conservan como evidencia técnica de conectividad/capacidad. La integración con la planilla se retomará al completar la PWA y validar los datos de extremo a extremo.
+- El build y las pruebas locales no demuestran que Firebase remoto esté operativo: verificar login/reglas/guardado desde la PWA; no presentar como hechos los puntos que sigan pendientes.
+
 ## Alcance actualizado — 2026-12-03
 
 - La demostración puede mostrar carga, revisión, búsqueda/actualización ficticia y aprobación local. Esto no equivale a sincronización remota con Firebase.

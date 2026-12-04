@@ -179,3 +179,12 @@ No anticipar estas respuestas en el código ni inventar campos. Completar [DECIS
 - El código original compartido se conservó como copia exacta en `apps-script/backups/Code.gs.original-2026-12-03.txt`; no forma parte del script que se debe pegar en Apps Script.
 - Cinco pruebas locales con mocks cubren la actualización, la prevención de alta accidental, la inserción legítima de un alta, los identificadores en conflicto y el lock ocupado.
 - El usuario confirmó que pegó y publicó el candidato como versión actual de la Web App hoy, conservando la URL existente. No se ha probado aún contra la planilla; el 504 y la actualización pendiente siguen sin validación.
+
+## Alcance del primer entregable — 2026-12-03
+
+- El primer piloto utiliza Firebase/Firestore para guardar solicitudes, aprobaciones y el padrón de prueba. No se cargará el padrón real ni se habilitará el uso con productores reales.
+- La oficina puede aprobar en Firebase; la solicitud y su ficha de padrón se guardan en una operación atómica. Las ediciones, bajas y restauraciones aprobadas también se reflejan en la copia Firebase.
+- La opción de exportación genera un archivo `.xlsx` con los registros confirmados y activos disponibles en la aplicación. Las solicitudes pendientes y las bajas lógicas se excluyen.
+- La PWA no invoca Apps Script ni Sheets en este alcance. El proxy Vercel queda deshabilitado salvo activación explícita de `ENABLE_SHEETS_PROXY=true`.
+- Se conserva el trabajo de Apps Script y la evidencia de pruebas previas como prueba técnica de que la conexión es posible. Su integración operativa se retomará cuando el formulario y la PWA estén completos y se pueda validar que los datos llegan íntegros.
+- El build y las pruebas locales del exportador/proxy pasan; todavía falta desplegar esta versión y comprobar autenticación, reglas y escritura en Firebase desde el entorno remoto. No presentar esa validación como realizada.

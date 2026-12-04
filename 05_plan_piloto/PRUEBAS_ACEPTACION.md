@@ -2,6 +2,14 @@
 
 Estas pruebas definen el mínimo que debe funcionar para considerar validado el piloto. Ejecutarlas con datos ficticios en un entorno de prueba antes de usar datos reales.
 
+## Primer entregable Firebase + Excel — 2026-12-03
+
+- La PWA guarda y revisa solicitudes en Firebase; Apps Script/Sheets no se invoca desde la aplicación.
+- El administrador puede exportar un `.xlsx` con los registros confirmados y activos disponibles en la aplicación. Pendientes e inactivos quedan excluidos.
+- El proxy de Sheets permanece deshabilitado salvo activación explícita con `ENABLE_SHEETS_PROXY=true`.
+- Se conservan las pruebas y resultados previos de Apps Script como evidencia técnica; no sustituyen la validación del flujo Firebase ni habilitan una sincronización de producción.
+- PA-04 y los casos PA-10 a PA-13 describen la integración futura con Sheets y no bloquean este primer entregable.
+
 ## Alcance de la entrega inmediata — 2026-12-03
 
 - La entrega prevista es una demostración con datos ficticios; no incluye migrar el padrón ni habilitar operación con productores reales.
@@ -55,6 +63,9 @@ Si un prerequisito todavía no está definido, mantener el caso como **Bloqueado
 | PA-17 | Seleccionar un productor ficticio offline, crear una actualización y cerrar/reabrir la PWA. Reconectar y revisar en Oficina. | La solicitud se conserva localmente, sincroniza una sola vez a la cola y no reemplaza el padrón oficial antes de la aceptación. | Pendiente de prueba de punta a punta con Firebase |
 | PA-18 | Cambiar directamente una ficha ficticia en Sheets; reconciliarla a Firestore; simular una solicitud offline hecha con la versión anterior. | La copia Firestore/dispositivo se actualiza mediante el proceso acordado y Oficina detecta/reconcilia el conflicto antes de aceptar. | Pendiente: definir e implementar sincronización manual Sheets→Firestore |
 | PA-19 | Solo en desarrollo sin Firebase: buscar un productor ficticio offline, guardar una actualización, recuperar conexión, aprobarla desde Oficina y revisar el estado final. | La solicitud pasa de almacenamiento local a una cola local de demostración; Oficina puede aprobarla y actualizar el padrón ficticio local. La interfaz aclara que no se conectó Firebase ni se escribió en Sheets. | Validado en navegador el 2026-12-03; no sustituye PA-07 ni PA-17 |
+| PA-20 | Como administrador, aprobar una solicitud ficticia y revisar la solicitud y el padrón de prueba en Firebase. | Ambos documentos quedan confirmados de forma atómica; un fallo no deja solo uno actualizado. | Implementado con `writeBatch`; pendiente prueba remota |
+| PA-21 | Como administrador, exportar el archivo Excel después de confirmar registros ficticios. | Se descarga un `.xlsx` legible; incluye solo confirmados/activos, excluye pendientes e inactivos y conserva DNI/Nº de registro como texto. | Prueba automatizada del libro aprobada; falta validar la descarga desde la PWA |
+| PA-22 | Dar de baja y restaurar un registro aprobado y buscar productores desde el formulario de agente. | La ficha del padrón refleja el estado en Firebase y un productor inactivo no aparece como opción para actualizar. | Implementado; pendiente prueba remota |
 
 ## Aprobación del MVP
 

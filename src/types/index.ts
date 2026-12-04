@@ -74,8 +74,6 @@ export interface RegistroProductorVid {
   enviadoSheets: boolean;
   filaSheets?: number;
   historial: EntradaHistorial[];
-  // Campos que se deben borrar explícitamente en la planilla (uso transitorio, no se persiste)
-  camposLimpiar?: string[];
 }
 
 export type ProductorPadron = RegistroProductorVid & {

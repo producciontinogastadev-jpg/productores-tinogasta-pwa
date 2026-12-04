@@ -4,17 +4,9 @@ import { Cloud, CheckCircle2, HardDrive, Archive } from 'lucide-react';
 
 interface Props {
   estado: EstadoRegistro;
-  enviadoSheets?: boolean;
-  filaSheets?: number;
-  esSheetsSimulado?: boolean;
 }
 
-export const SyncStatusBadge: React.FC<Props> = ({
-  estado,
-  enviadoSheets,
-  filaSheets,
-  esSheetsSimulado,
-}) => {
+export const SyncStatusBadge: React.FC<Props> = ({ estado }) => {
   switch (estado) {
     case 'LOCAL':
       return (
@@ -35,13 +27,7 @@ export const SyncStatusBadge: React.FC<Props> = ({
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
           <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]"></span>
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-          {esSheetsSimulado && !enviadoSheets
-            ? 'Confirmado (demo)'
-            : filaSheets
-            ? `Sheets · Fila #${filaSheets}`
-            : enviadoSheets
-            ? 'Enviado a Sheets'
-            : 'Confirmado'}
+          Confirmado
         </span>
       );
     case 'INACTIVO':

@@ -326,3 +326,21 @@ Este archivo resume el trabajo de cada sesión del proyecto para poder retomar r
 - **Validación:** `npm.cmd run build` y `git diff --check` pasaron. No se hicieron escrituras en Sheets ni se desplegó el código.
 - **Próximo paso:** publicar el build corregido y verificar que el mismo registro llegue a Firestore antes de probar la revisión/confirmación en Sheets.
 
+### 2026-12-03 — Sesión 37: 504 al confirmar un alta nueva
+
+- **Objetivo:** comprobar si el 504 del proxy afectaba solo a actualizaciones o también a altas nuevas.
+- **Hecho:** el usuario probó una solicitud de alta nueva y el navegador mostró `POST /api/sheets-proxy` con HTTP 504. La lista compartida de Apps Script no muestra un `doPost` versión 7 después del `doGet` de las 05:21; las ejecuciones `doPost` visibles corresponden a versión 4 y son anteriores.
+- **Decisión:** no volver a enviar el alta ni la actualización hasta verificar el destino efectivo de Vercel y revisar la fila para descartar una escritura tardía.
+- **Validación:** se identificó el método/status HTTP y se contrastó con la lista de ejecuciones compartida. No se confirmó el resultado de escritura para el alta.
+- **Archivos:** `PENDIENTES.md`, `04_seminario/ETAPA-5-IMPLEMENTACION/implementacion.md` y las bitácoras.
+- **Próximo paso:** revisar los logs de `/api/sheets-proxy` en el deployment Production y confirmar que `SHEETS_WEBHOOK_URL` efectivo corresponde al Web App versión 7.
+
+### 2026-12-03 — Sesión 38: Primer entregable Firebase + Excel
+
+- **Objetivo:** dejar funcionando un primer piloto con guardado en Firebase y exportación Excel, sin depender de una confirmación a Sheets que aún no está verificada de extremo a extremo.
+- **Hecho:** aprobación en batch atómico entre solicitud y padrón; ediciones/bajas/restauraciones aprobadas sincronizan el padrón; búsqueda de campo excluye inactivos; exportación `.xlsx` solo de confirmados activos y se habilita con snapshot Firestore actualizado, sin escrituras pendientes; las aprobaciones también esperan sincronización. El proxy Sheets queda apagado por defecto.
+- **Decisión:** conservar Apps Script y sus pruebas como evidencia técnica previa. La conexión operativa con Sheets se retoma con la PWA completa y el mapeo validado para cuidar la integridad de datos.
+- **Archivos:** `src/App.tsx`, `src/services/firebase.ts`, `src/services/exportExcel.ts`, `src/components/AdminReview.tsx`, `src/components/SyncStatusBadge.tsx`, `src/components/AgentForm.tsx`, `src/types/index.ts`, `api/sheets-proxy.mjs`, `tests/exportExcel.test.mjs`, `tests/sheets-proxy.test.mjs`, `package.json`, `pnpm-lock.yaml` e instrucciones y documentación del piloto.
+- **Validación:** build correcto, 14 pruebas automatizadas y `git diff --check` correctos. No se desplegó ni se probó el guardado remoto en Firebase; queda pendiente la descarga desde la PWA publicada. Vite advierte que el chunk ExcelJS pesa 941 KB sin comprimir y se carga bajo demanda.
+- **Próximo paso:** desplegar y probar Firebase/exportación con datos ficticios; mantener apagada la ruta a Sheets hasta completar la PWA.
+

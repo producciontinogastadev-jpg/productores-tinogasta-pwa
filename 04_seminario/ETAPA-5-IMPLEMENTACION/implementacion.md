@@ -51,9 +51,18 @@ Despliegue del frontend (Vercel/Netlify), publicación del Web App de Apps Scrip
 - En las variables de Vercel, `SHEETS_WEBHOOK_URL` existe en Production, pero su URL apunta a un ID de implementación distinto del Web App versión 7.
 - No se modificó la planilla durante esta revisión. No repetir el POST hasta cambiar la variable para que apunte al `/exec` versión 7 y redeplegar Production.
 - Próximo paso: actualizar la variable sin divulgar su valor, redeplegar y comprobar la ruta del proxy antes de volver a probar una escritura.
+- Posteriormente, el usuario informó que `/api/sheets-proxy` siguió respondiendo 504 en Production al probar la confirmación de un alta nueva. La lista compartida de Apps Script sigue sin mostrar un `doPost` versión 7 posterior al `doGet` de las 05:21; los `doPost` visibles son de versión 4 y anteriores. La causa inmediata del 504 sigue sin aislarse; comprobar la URL efectiva y los logs de la función Vercel antes de otro POST.
 
 ## Actualización — rechazo de campo opcional en Firestore (2026-12-03)
 
 - Al probar un alta nueva desde Production, Firestore rechazó `setDoc()` porque el objeto incluía `productorExistenteId: undefined` en `registros_productores`.
 - El formulario ahora omite ese campo cuando no se seleccionó un productor existente. `fsGuardarRegistro()` también lo omite al escribir, para permitir que un registro que ya quedó guardado localmente se sincronice tras el despliegue.
 - `npm.cmd run build` pasó. La corrección aún no está desplegada ni validada en Firebase; no crear otro registro para probar. Tras desplegar, sincronizar el mismo registro local.
+
+## Primer entregable Firebase + Excel — 2026-12-03
+
+- La aprobación de Oficina guarda en una operación atómica la solicitud confirmada y su ficha en el padrón Firestore. Las ediciones, bajas y restauraciones de registros aprobados mantienen sincronizada esa copia; los inactivos no aparecen en la búsqueda de campo.
+- Se agregó exportación `.xlsx` para registros confirmados y activos. Se excluyen solicitudes pendientes e inactivas; los identificadores se escriben como texto.
+- El cliente ya no importa ni llama al servicio de Sheets. La función `/api/sheets-proxy` responde 404 salvo que `ENABLE_SHEETS_PROXY=true`; el archivo Apps Script y sus pruebas se conservan como prueba técnica previa. La integración operativa se retomará cuando el formulario/PWA estén completos y pueda verificarse la integridad del mapeo.
+- Verificación local: `pnpm.cmd run build` y 14 pruebas automatizadas pasaron; `git diff --check` no detectó errores. El bundle de ExcelJS se carga bajo demanda y Vite informa que ese chunk comprimido mide aproximadamente 272 KB.
+- Pendiente: desplegar esta versión y verificar en Firebase remoto roles, reglas, guardado atómico, exportación desde la UI y cambios del padrón. La etapa sigue abierta.

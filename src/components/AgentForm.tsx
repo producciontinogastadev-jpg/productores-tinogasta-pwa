@@ -78,10 +78,13 @@ export const AgentForm: React.FC<Props> = ({
   const resultadosBusqueda = busquedaProductor.trim()
     ? productoresPadron.filter(
         (p) =>
+        p.estado !== 'INACTIVO' &&
+        (
           p.apellidoNombre.toLowerCase().includes(busquedaProductor.toLowerCase()) ||
           p.dni.includes(busquedaProductor.trim()) ||
           p.nroRegistro.toLowerCase().includes(busquedaProductor.toLowerCase()) ||
           p.distrito.toLowerCase().includes(busquedaProductor.toLowerCase())
+        )
       )
     : [];
 
